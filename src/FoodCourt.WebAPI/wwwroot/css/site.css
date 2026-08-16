@@ -1,0 +1,8 @@
+/* Custom styles for Food Court AI Ordering System */
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.navbar-brand {
+    font-weight: bold;
+}
