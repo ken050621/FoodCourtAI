@@ -1,0 +1,212 @@
+/* Professional POS/Merchant System CSS */
+body {
+    background-color: #f8fafc;
+    color: #334155;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 0.9rem; /* High density */
+}
+
+/* Sidebar Layout */
+.wrapper {
+    display: flex;
+    width: 100%;
+    align-items: stretch;
+    min-height: 100vh;
+}
+
+.sidebar {
+    min-width: 240px;
+    max-width: 240px;
+    background: #ffffff;
+    border-right: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    height: 100vh;
+    z-index: 1000;
+}
+
+.sidebar-header {
+    padding: 20px;
+    border-bottom: 1px solid #e2e8f0;
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.sidebar-nav {
+    flex-grow: 1;
+    padding: 15px 0;
+}
+
+.sidebar-nav .nav-link {
+    color: #475569;
+    padding: 10px 20px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    border-left: 3px solid transparent;
+}
+
+.sidebar-nav .nav-link:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.sidebar-nav .nav-link.active {
+    background: #f0fdfa; /* Subtle teal tint */
+    color: #0f766e; /* Teal accent */
+    border-left-color: #0f766e;
+}
+
+.sidebar-nav .nav-link i {
+    margin-right: 10px;
+    font-size: 1.1rem;
+}
+
+.sidebar-footer {
+    padding: 15px;
+    border-top: 1px solid #e2e8f0;
+}
+
+/* Main Content Area */
+.main-content {
+    flex-grow: 1;
+    margin-left: 240px; /* Offset for fixed sidebar */
+    padding: 20px 30px;
+}
+
+/* Clean Cards / Containers */
+.pos-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 15px;
+    margin-bottom: 15px;
+}
+
+.pos-table-wrapper {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.table {
+    margin-bottom: 0;
+}
+
+.table th {
+    background-color: #f8fafc;
+    color: #475569;
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    border-bottom: 2px solid #e2e8f0;
+    border-top: none;
+}
+
+.table td {
+    vertical-align: middle;
+    color: #334155;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+/* Dashboard Stats */
+.stat-box {
+    border-left: 3px solid #cbd5e1;
+}
+.stat-box.primary { border-left-color: #0f766e; }
+.stat-box h6 { font-size: 0.8rem; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }
+.stat-box h3 { font-size: 1.5rem; font-weight: 700; margin: 0; color: #0f172a; }
+
+/* Orders Kanban */
+.kanban-col {
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    padding: 10px;
+    min-height: calc(100vh - 120px);
+}
+.kanban-header {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    padding-bottom: 5px;
+    border-bottom: 2px solid #cbd5e1;
+}
+
+.order-ticket {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 10px;
+    margin-bottom: 10px;
+    font-size: 0.85rem;
+}
+.order-ticket-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    border-bottom: 1px dashed #e2e8f0;
+    padding-bottom: 5px;
+}
+.order-ticket-id { font-weight: 700; color: #0f172a; }
+.order-ticket-time { color: #64748b; }
+.order-ticket-items { margin-bottom: 10px; }
+.order-ticket-item { display: flex; justify-content: space-between; padding: 2px 0; }
+.order-ticket-total {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 700;
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px dashed #e2e8f0;
+}
+
+/* Custom Buttons */
+.btn-pos {
+    border-radius: 4px;
+    font-weight: 500;
+    padding: 4px 12px;
+    font-size: 0.85rem;
+}
+.btn-pos-primary {
+    background-color: #0f766e;
+    color: #fff;
+    border: 1px solid #0f766e;
+}
+.btn-pos-primary:hover { background-color: #0d9488; color: #fff; }
+
+/* Login Page */
+.login-page {
+    background: #f1f5f9;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.login-box {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 30px;
+    width: 100%;
+    max-width: 360px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+/* Utilities */
+.text-accent { color: #0f766e; }
+.bg-accent { background-color: #0f766e; color: white; }
+
+/* Responsive Sidebar */
+@media (max-width: 768px) {
+    .sidebar { transform: translateX(-100%); transition: 0.3s; }
+    .main-content { margin-left: 0; }
+    .sidebar.show { transform: translateX(0); }
+}
