@@ -39,6 +39,45 @@ namespace FoodCourt.WebAPI.Controllers
             return Ok(menuItems);
         }
 
+        // POST: api/menuitem/recommendations
+        [HttpPost("recommendations")]
+        public async Task<IActionResult> GetRecommendations([FromBody] List<int> cartItemIds)
+        {
+            if (cartItemIds == null || !cartItemIds.Any())
+            {
+                return Ok(new List<object>());
+            }
+
+            var recommendedItemIds = await _context.AssociationRules
+                .Where(ar => cartItemIds.Contains(ar.AntecedentItemId) && !cartItemIds.Contains(ar.ConsequentItemId))
+                .OrderByDescending(ar => ar.Lift)
+                .ThenByDescending(ar => ar.Confidence)
+                .Select(ar => ar.ConsequentItemId)
+                .Distinct()
+                .Take(3)
+                .ToListAsync();
+
+            if (!recommendedItemIds.Any())
+            {
+                return Ok(new List<object>());
+            }
+
+            var recommendedItems = await _context.MenuItems
+                .Where(m => recommendedItemIds.Contains(m.MenuItemId) && m.IsAvailable)
+                .Select(m => new {
+                    id = m.MenuItemId,
+                    name = m.Name,
+                    description = m.Description,
+                    price = m.Price,
+                    img = m.ImageUrl ?? "https://images.unsplash.com/photo-1626804475297-41609ea004eb?w=300&q=80",
+                    category = "Mains",
+                    stock = m.StockQuantity
+                })
+                .ToListAsync();
+
+            return Ok(recommendedItems);
+        }
+
         // GET: api/menuitem
         // Protected endpoint for vendors to get their own menu
         [Authorize]

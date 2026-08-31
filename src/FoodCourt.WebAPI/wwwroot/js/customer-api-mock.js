@@ -14,11 +14,6 @@ const CustomerApi = {
                 { id: 105, category: "Beverages", name: "Teh Tarik", description: "Pulled milk tea.", price: 2.50, img: "https://images.unsplash.com/photo-1576088210137-b6f4e15ac88a?w=300&q=80" },
                 { id: 106, category: "Beverages", name: "Milo Ais", description: "Iced chocolate malt drink.", price: 3.50, img: "https://images.unsplash.com/photo-1544372551-7be199eec3eb?w=300&q=80" }
             ]
-        },
-        // Mock Apriori Rules by name to tolerate DB ID auto-generation
-        aprioriRules: {
-            "Nasi Lemak Ayam Berempah": "Teh Tarik",
-            "Nasi Lemak Biasa": "Milo Ais"
         }
     },
 
@@ -35,17 +30,17 @@ const CustomerApi = {
     },
 
     getRecommendations: async function(cartItems, vendorId) {
-        const cartItemNames = cartItems.map(i => i.name);
-        const recommendedNames = [];
-        cartItemNames.forEach(name => {
-            if (this.state.aprioriRules[name]) {
-                recommendedNames.push(this.state.aprioriRules[name]);
-            }
+        if (!cartItems || cartItems.length === 0) return [];
+        const cartItemIds = cartItems.map(i => i.id);
+        const res = await fetch('/api/menuitem/recommendations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(cartItemIds)
         });
-        
-        const menu = await this.getMenu(vendorId);
-        const recs = menu.filter(m => recommendedNames.includes(m.name) && !cartItemNames.includes(m.name));
-        return recs;
+        if (res.ok) {
+            return await res.json();
+        }
+        return [];
     },
 
     // Cart Management via LocalStorage for persistence across pages
