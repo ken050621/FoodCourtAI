@@ -29,3 +29,8 @@ secrets.json
 .AppleDouble
 .LSOverride
 Thumbs.db
+
+# Python
+.venv/
+.env
+scripts/AprioriEngine/.env
