@@ -23,25 +23,23 @@ const MockApi = {
     },
 
     login: async function(username, password) {
-        return new Promise((resolve, reject) => {
-            setTimeout(() => {
-                if (username === "vendor" && password === "demo") {
-                    localStorage.setItem("mock_vendor_token", "logged_in");
-                    resolve({ success: true });
-                } else {
-                    reject({ message: "Invalid demo credentials. Use vendor / demo" });
-                }
-            }, 300);
+        const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
         });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Invalid credentials');
+        }
+        localStorage.setItem("mock_vendor_token", "logged_in");
+        return await res.json();
     },
 
     logout: async function() {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                localStorage.removeItem("mock_vendor_token");
-                resolve({ success: true });
-            }, 200);
-        });
+        await fetch('/api/auth/logout', { method: 'POST' });
+        localStorage.removeItem("mock_vendor_token");
+        return { success: true };
     },
 
     isAuthenticated: function() {
@@ -55,57 +53,63 @@ const MockApi = {
     },
 
     getDashboardStats: async function() {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                let revenue = this.state.orders.reduce((sum, order) => sum + order.total, 0);
-                resolve({
-                    vendorName: this.state.vendorName,
-                    totalOrders: this.state.orders.length,
-                    pendingCount: this.state.orders.filter(o => o.status === "Pending").length,
-                    preparingCount: this.state.orders.filter(o => o.status === "Preparing").length,
-                    readyCount: this.state.orders.filter(o => o.status === "Ready").length,
-                    todayRevenue: revenue
-                });
-            }, 100);
-        });
+        const orders = await this.getOrders();
+        let revenue = orders.reduce((sum, order) => sum + order.total, 0);
+        return {
+            vendorName: this.state.vendorName,
+            totalOrders: orders.length,
+            pendingCount: orders.filter(o => o.status === "Pending").length,
+            preparingCount: orders.filter(o => o.status === "Preparing").length,
+            readyCount: orders.filter(o => o.status === "Ready").length,
+            todayRevenue: revenue
+        };
     },
 
     getMenuItems: async function() {
-        return new Promise((resolve) => setTimeout(() => resolve([...this.state.menuItems]), 100));
+        const res = await fetch('/api/menuitem');
+        if (res.ok) {
+            return await res.json();
+        }
+        return [];
     },
 
     addMenuItem: async function(item) {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                item.id = Math.max(...this.state.menuItems.map(m => m.id), 100) + 1;
-                if(!item.category) item.category = "Mains";
-                this.state.menuItems.push(item);
-                resolve({ success: true, item });
-            }, 200);
+        const res = await fetch('/api/menuitem', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(item)
         });
+        if (res.ok) {
+            return { success: true, item: await res.json() };
+        }
+        return { success: false };
     },
 
     toggleMenuItemAvailability: async function(id) {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                const item = this.state.menuItems.find(m => m.id === id);
-                if (item) item.isAvailable = !item.isAvailable;
-                resolve({ success: true });
-            }, 100);
-        });
+        const res = await fetch(`/api/menuitem/${id}/toggle`, { method: 'PUT' });
+        if (res.ok) {
+            return await res.json();
+        }
+        return { success: false };
     },
 
     getOrders: async function() {
-        return new Promise((resolve) => setTimeout(() => resolve([...this.state.orders]), 100));
+        const res = await fetch('/api/order/vendor');
+        if (res.ok) {
+            return await res.json();
+        }
+        return [];
     },
 
     updateOrderStatus: async function(orderId, newStatus) {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                const order = this.state.orders.find(o => o.id === orderId);
-                if (order) order.status = newStatus;
-                resolve({ success: true });
-            }, 200);
+        const res = await fetch(`/api/order/vendor/${orderId}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: newStatus })
         });
+        if (res.ok) {
+            return await res.json();
+        }
+        return { success: false };
     }
 };

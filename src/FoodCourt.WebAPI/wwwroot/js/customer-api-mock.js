@@ -15,10 +15,10 @@ const CustomerApi = {
                 { id: 106, category: "Beverages", name: "Milo Ais", description: "Iced chocolate malt drink.", price: 3.50, img: "https://images.unsplash.com/photo-1544372551-7be199eec3eb?w=300&q=80" }
             ]
         },
-        // Mock Apriori Rules: If user has X in cart, recommend Y
+        // Mock Apriori Rules by name to tolerate DB ID auto-generation
         aprioriRules: {
-            101: 105, // Nasi Lemak Ayam -> Teh Tarik
-            102: 106  // Nasi Lemak Biasa -> Milo Ais
+            "Nasi Lemak Ayam Berempah": "Teh Tarik",
+            "Nasi Lemak Biasa": "Milo Ais"
         }
     },
 
@@ -27,24 +27,25 @@ const CustomerApi = {
     },
 
     getMenu: async function(vendorId) {
-        return new Promise(resolve => setTimeout(() => resolve(this.state.menuData[vendorId] || []), 200));
+        const res = await fetch(`/api/menuitem/vendor/${vendorId}`);
+        if (res.ok) {
+            return await res.json();
+        }
+        return [];
     },
 
-    getRecommendations: async function(cartItemIds, vendorId) {
-        return new Promise(resolve => {
-            setTimeout(() => {
-                const recommendedIds = [];
-                cartItemIds.forEach(id => {
-                    if (this.state.aprioriRules[id]) {
-                        recommendedIds.push(this.state.aprioriRules[id]);
-                    }
-                });
-                
-                const menu = this.state.menuData[vendorId] || [];
-                const recs = menu.filter(m => recommendedIds.includes(m.id) && !cartItemIds.includes(m.id));
-                resolve(recs);
-            }, 100);
+    getRecommendations: async function(cartItems, vendorId) {
+        const cartItemNames = cartItems.map(i => i.name);
+        const recommendedNames = [];
+        cartItemNames.forEach(name => {
+            if (this.state.aprioriRules[name]) {
+                recommendedNames.push(this.state.aprioriRules[name]);
+            }
         });
+        
+        const menu = await this.getMenu(vendorId);
+        const recs = menu.filter(m => recommendedNames.includes(m.name) && !cartItemNames.includes(m.name));
+        return recs;
     },
 
     // Cart Management via LocalStorage for persistence across pages
@@ -89,42 +90,41 @@ const CustomerApi = {
 
     // Checkout
     placeOrder: async function(tableNo, paymentMethod) {
-        return new Promise(resolve => {
-            setTimeout(() => {
-                const orderNo = "100" + Math.floor(Math.random() * 1000);
-                const orderData = {
-                    id: orderNo,
-                    table: tableNo,
-                    method: paymentMethod,
-                    total: this.getCartTotal(),
-                    items: this.getCart(),
-                    status: "Pending"
-                };
-                localStorage.setItem("mock_active_order", JSON.stringify(orderData));
-                this.clearCart();
-                resolve(orderData);
-            }, 800); // simulate network delay
+        const payload = {
+            tableNo: tableNo,
+            paymentMethod: paymentMethod,
+            items: this.getCart().map(i => ({ id: i.id, qty: i.qty }))
+        };
+
+        const res = await fetch('/api/order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
         });
+
+        if (!res.ok) throw new Error("Failed to place order");
+        const orderData = await res.json();
+        
+        localStorage.setItem("mock_active_order_id", orderData.orderId);
+        localStorage.removeItem("scanned_table");
+        this.clearCart();
+        return orderData;
     },
 
     getActiveOrder: function() {
-        return JSON.parse(localStorage.getItem("mock_active_order"));
+        return localStorage.getItem("mock_active_order_id");
     },
 
     pollOrderStatus: async function() {
-        // Mock a status transition every few seconds
-        return new Promise(resolve => {
-            setTimeout(() => {
-                let order = this.getActiveOrder();
-                if(!order) return resolve(null);
-                
-                // Randomly transition status to show UI updates
-                if(order.status === "Pending" && Math.random() > 0.5) order.status = "Preparing";
-                else if(order.status === "Preparing" && Math.random() > 0.6) order.status = "Ready";
-                
-                localStorage.setItem("mock_active_order", JSON.stringify(order));
-                resolve(order);
-            }, 500);
-        });
+        const orderId = this.getActiveOrder();
+        if (!orderId) return null;
+
+        const res = await fetch(`/api/order/${orderId}`);
+        if (res.ok) {
+            const data = await res.json();
+            // Data shape: { id, table, status, total, createdAt, vendorOrders }
+            return data;
+        }
+        return null;
     }
 };

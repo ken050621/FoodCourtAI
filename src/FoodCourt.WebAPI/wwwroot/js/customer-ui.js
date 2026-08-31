@@ -3,6 +3,16 @@
 
 document.addEventListener("DOMContentLoaded", async function() {
     
+    // QR Code / Table Scanned Logic
+    const urlParams = new URLSearchParams(window.location.search);
+    const tableParam = urlParams.get('table');
+    if (tableParam && tableParam.trim() !== '') {
+        // Limit length to prevent storing huge payloads, max 20 chars for a table number
+        if (tableParam.length <= 20) {
+            localStorage.setItem('scanned_table', tableParam.trim());
+        }
+    }
+
     // Update Cart Badge globally
     const updateCartBadge = () => {
         const cart = CustomerApi.getCart();
@@ -75,8 +85,8 @@ document.addEventListener("DOMContentLoaded", async function() {
         // Apriori Recommendations
         const recList = document.getElementById("recommendationList");
         if (recList) {
-            const cartItemIds = CustomerApi.getCart().map(i => i.id);
-            const recs = await CustomerApi.getRecommendations(cartItemIds, vendorId);
+            const cartItems = CustomerApi.getCart();
+            const recs = await CustomerApi.getRecommendations(cartItems, vendorId);
             
             if (recs.length > 0) {
                 document.getElementById("recommendationSection").style.display = 'block';
@@ -163,6 +173,18 @@ document.addEventListener("DOMContentLoaded", async function() {
     // ---------------------------------------------------------
     const checkoutForm = document.getElementById("checkoutForm");
     if (checkoutForm) {
+        const tableNoInput = document.getElementById("tableNo");
+        const scannedTable = localStorage.getItem("scanned_table");
+        if (scannedTable) {
+            tableNoInput.value = scannedTable;
+            tableNoInput.readOnly = true;
+            tableNoInput.classList.add("bg-light"); // visually indicate it's locked
+            
+            // Add a small helper text to let them know it's locked
+            const helper = tableNoInput.nextElementSibling;
+            if(helper) helper.textContent = "Table scanned securely via QR Code.";
+        }
+
         document.getElementById("checkoutTotal").textContent = "RM " + CustomerApi.getCartTotal().toFixed(2);
         
         checkoutForm.addEventListener("submit", async (e) => {
@@ -184,8 +206,8 @@ document.addEventListener("DOMContentLoaded", async function() {
     // ---------------------------------------------------------
     const trackingInfo = document.getElementById("trackingInfo");
     if (trackingInfo) {
-        const updateTracker = () => {
-            const order = CustomerApi.getActiveOrder();
+        const updateTracker = async () => {
+            const order = await CustomerApi.pollOrderStatus();
             if (!order) {
                 trackingInfo.innerHTML = '<div class="alert alert-warning">No active order found.</div>';
                 return;
@@ -219,12 +241,9 @@ document.addEventListener("DOMContentLoaded", async function() {
 
         updateTracker();
         
-        // Poll for updates (simulate live tracking)
+        // Poll for updates (real backend polling)
         if(document.getElementById("liveTrackingActive")) {
-            setInterval(async () => {
-                await CustomerApi.pollOrderStatus();
-                updateTracker();
-            }, 2000);
+            setInterval(updateTracker, 2000);
         }
     }
 });

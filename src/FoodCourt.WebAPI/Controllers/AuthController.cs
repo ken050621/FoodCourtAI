@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using FoodCourt.WebAPI.Data;
 using FoodCourt.WebAPI.DTOs;
+using FoodCourt.WebAPI.Models;
 
 namespace FoodCourt.WebAPI.Controllers
 {
@@ -21,6 +22,31 @@ namespace FoodCourt.WebAPI.Controllers
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
+            // Auto-create demo vendor if it doesn't exist (for prototype testing)
+            if (request.Username == "vendor" && request.Password == "demo")
+            {
+                var demoUser = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username == "vendor");
+                if (demoUser == null)
+                {
+                    demoUser = new SystemUser { Username = "vendor", PasswordHash = BCrypt.Net.BCrypt.HashPassword("demo"), Role = "Vendor" };
+                    _context.SystemUsers.Add(demoUser);
+                    await _context.SaveChangesAsync();
+                    
+                    var demoVendor = new Vendor { UserId = demoUser.UserId, VendorName = "Pak Ali Nasi Lemak" };
+                    _context.Vendors.Add(demoVendor);
+                    await _context.SaveChangesAsync();
+                    
+                    var menuItems = new List<MenuItem>
+                    {
+                        new MenuItem { VendorId = demoVendor.VendorId, Name = "Nasi Lemak Ayam Berempah", Description = "Fragrant coconut rice with spiced fried chicken.", Price = 12.00m, StockQuantity = 50, ImageUrl = "https://images.unsplash.com/photo-1626804475297-41609ea004eb?w=300&q=80" },
+                        new MenuItem { VendorId = demoVendor.VendorId, Name = "Nasi Lemak Biasa", Description = "Standard nasi lemak with egg and sambal.", Price = 5.00m, StockQuantity = 100, ImageUrl = "https://images.unsplash.com/photo-1598514982205-f36b96d1e8d4?w=300&q=80" },
+                        new MenuItem { VendorId = demoVendor.VendorId, Name = "Teh Tarik", Description = "Pulled milk tea.", Price = 2.50m, StockQuantity = 999, ImageUrl = "https://images.unsplash.com/photo-1576088210137-b6f4e15ac88a?w=300&q=80" }
+                    };
+                    _context.MenuItems.AddRange(menuItems);
+                    await _context.SaveChangesAsync();
+                }
+            }
+
             var user = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username == request.Username);
             if (user == null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
             {
