@@ -81,18 +81,31 @@ namespace FoodCourt.WebAPI.Controllers
         }
         
         [HttpGet("me")]
-        public IActionResult GetCurrentUser()
+        public async Task<IActionResult> GetCurrentUser()
         {
             if (!User.Identity?.IsAuthenticated ?? true)
             {
                 return Unauthorized();
             }
 
+            var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            string? vendorName = null;
+            
+            if (userIdClaim != null && int.TryParse(userIdClaim, out int userId))
+            {
+                var vendor = await _context.Vendors.FirstOrDefaultAsync(v => v.UserId == userId);
+                if (vendor != null)
+                {
+                    vendorName = vendor.VendorName;
+                }
+            }
+
             return Ok(new
             {
                 username = User.Identity!.Name,
                 role = User.FindFirst(ClaimTypes.Role)?.Value,
-                userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                userId = userIdClaim,
+                vendorName = vendorName
             });
         }
     }

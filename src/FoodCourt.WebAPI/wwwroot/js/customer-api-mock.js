@@ -3,22 +3,15 @@
 
 const CustomerApi = {
     state: {
-        vendors: [
-            { id: 1, name: "Pak Ali Nasi Lemak", rating: "4.8", category: "Malay" },
-            { id: 2, name: "Ah Seng Chicken Rice", rating: "4.6", category: "Chinese" }
-        ],
-        menuData: {
-            1: [
-                { id: 101, category: "Mains", name: "Nasi Lemak Ayam Berempah", description: "Fragrant coconut rice with spiced fried chicken, sambal, ikan bilis, peanuts, and cucumber.", price: 12.00, img: "https://images.unsplash.com/photo-1626804475297-41609ea004eb?w=300&q=80" },
-                { id: 102, category: "Mains", name: "Nasi Lemak Biasa", description: "Standard nasi lemak with egg and sambal.", price: 5.00, img: "https://images.unsplash.com/photo-1598514982205-f36b96d1e8d4?w=300&q=80" },
-                { id: 105, category: "Beverages", name: "Teh Tarik", description: "Pulled milk tea.", price: 2.50, img: "https://images.unsplash.com/photo-1576088210137-b6f4e15ac88a?w=300&q=80" },
-                { id: 106, category: "Beverages", name: "Milo Ais", description: "Iced chocolate malt drink.", price: 3.50, img: "https://images.unsplash.com/photo-1544372551-7be199eec3eb?w=300&q=80" }
-            ]
-        }
+        // State preserved for any other UI needs, but vendors and menus are now dynamic
     },
 
     getVendors: async function() {
-        return new Promise(resolve => setTimeout(() => resolve([...this.state.vendors]), 200));
+        const res = await fetch('/api/vendor');
+        if (res.ok) {
+            return await res.json();
+        }
+        return [];
     },
 
     getMenu: async function(vendorId) {
