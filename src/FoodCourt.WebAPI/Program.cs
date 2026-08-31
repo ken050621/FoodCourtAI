@@ -14,6 +14,11 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddControllers();
 
+// Configure ToyyibPay Options and Service
+builder.Services.Configure<FoodCourt.WebAPI.Options.ToyyibPayOptions>(
+    builder.Configuration.GetSection(FoodCourt.WebAPI.Options.ToyyibPayOptions.SectionName));
+builder.Services.AddHttpClient<FoodCourt.WebAPI.Services.ToyyibPayService>();
+
 // Configure Cookie Authentication
 builder.Services.AddAuthentication("Cookies")
     .AddCookie("Cookies", options =>

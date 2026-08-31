@@ -8,6 +8,7 @@ namespace FoodCourt.WebAPI.Models
         public int TableId { get; set; }
         public decimal TotalAmount { get; set; }
         public string PaymentStatus { get; set; } = "Pending";
+        public string PaymentMethod { get; set; } = string.Empty;
         public string? ToyyibPayBillCode { get; set; }
         public DateTime CreatedAt { get; set; }
         

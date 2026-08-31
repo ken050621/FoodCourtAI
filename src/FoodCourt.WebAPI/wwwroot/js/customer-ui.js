@@ -196,8 +196,12 @@ document.addEventListener("DOMContentLoaded", async function() {
             const tableNo = document.getElementById("tableNo").value;
             const method = document.getElementById("paymentMethod").value;
             
-            await CustomerApi.placeOrder(tableNo, method);
-            window.location.href = "/customer/confirmation.html";
+            const result = await CustomerApi.placeOrder(tableNo, method);
+            if (result.paymentUrl) {
+                window.location.href = result.paymentUrl;
+            } else {
+                window.location.href = "/customer/confirmation.html";
+            }
         });
     }
 

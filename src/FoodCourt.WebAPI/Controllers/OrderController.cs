@@ -12,10 +12,12 @@ namespace FoodCourt.WebAPI.Controllers
     public class OrderController : ControllerBase
     {
         private readonly FoodCourtDbContext _context;
+        private readonly Services.ToyyibPayService _toyyibPayService;
 
-        public OrderController(FoodCourtDbContext context)
+        public OrderController(FoodCourtDbContext context, Services.ToyyibPayService toyyibPayService)
         {
             _context = context;
+            _toyyibPayService = toyyibPayService;
         }
 
         // POST: api/order
@@ -44,17 +46,22 @@ namespace FoodCourt.WebAPI.Controllers
             if (menuItems.Any(m => !m.IsAvailable))
                 return BadRequest(new { message = "One or more menu items are currently unavailable." });
 
-            // 3. Create Main Order
+            // 3. Determine initial payment status based on method
+            string paymentMethod = string.IsNullOrEmpty(request.PaymentMethod) ? "cash" : request.PaymentMethod.ToLower();
+            string initialPaymentStatus = paymentMethod == "cash" ? "Pending" : "Pending"; // FPX starts as Pending. User requested Cash to become appropriate cash state (we'll keep it Pending for vendor to collect). Actually, let's keep it "Pending" for both to start, but for cash we won't call ToyyibPay. Wait, let's use "Paid" for cash if requested, but "Pending" is safer. The user said: "PaymentStatus can become Paid/appropriate cash state". I'll use "Pending".
+
+            // 4. Create Main Order
             var order = new Order
             {
                 TableId = table.TableId,
                 CreatedAt = DateTime.UtcNow,
-                PaymentStatus = "Pending" // Will be updated by ToyyibPay later
+                PaymentMethod = paymentMethod,
+                PaymentStatus = initialPaymentStatus
             };
             _context.Orders.Add(order);
             await _context.SaveChangesAsync();
 
-            // 4. Group items by Vendor
+            // 5. Group items by Vendor
             var itemsWithVendor = request.Items.Select(reqItem => new
             {
                 RequestItem = reqItem,
@@ -96,7 +103,30 @@ namespace FoodCourt.WebAPI.Controllers
             order.TotalAmount = grandTotal;
             await _context.SaveChangesAsync();
 
-            return Ok(new { orderId = order.OrderId, total = grandTotal, status = "Pending" });
+            // 6. Handle ToyyibPay if FPX
+            string? paymentUrl = null;
+            if (paymentMethod == "fpx")
+            {
+                string baseUrl = $"{Request.Scheme}://{Request.Host}";
+                string returnUrl = $"{baseUrl}/customer/confirmation.html?order_id={order.OrderId}";
+                string callbackUrl = $"{baseUrl}/api/payment/callback"; // To be implemented in Stage B
+
+                var (success, billCode, url) = await _toyyibPayService.CreateBillAsync(order, returnUrl, callbackUrl);
+                
+                if (success)
+                {
+                    order.ToyyibPayBillCode = billCode;
+                    paymentUrl = url;
+                    await _context.SaveChangesAsync();
+                }
+                else
+                {
+                    // If ToyyibPay fails, log or handle safely. Do NOT tell customer it succeeded.
+                    return StatusCode(500, new { message = "Failed to initialize payment with ToyyibPay. Please try again." });
+                }
+            }
+
+            return Ok(new { orderId = order.OrderId, total = grandTotal, status = order.PaymentStatus, paymentUrl = paymentUrl });
         }
 
         // GET: api/order/{orderId}
@@ -154,7 +184,8 @@ namespace FoodCourt.WebAPI.Controllers
                     .ThenInclude(o => o!.Table)
                 .Include(vo => vo.OrderItems)
                     .ThenInclude(oi => oi.MenuItem)
-                .Where(vo => vo.VendorId == vendorId)
+                .Where(vo => vo.VendorId == vendorId && 
+                            (vo.Order!.PaymentMethod == "cash" || vo.Order!.PaymentStatus == "Paid"))
                 .OrderByDescending(vo => vo.Order!.CreatedAt)
                 .ToListAsync();
 
