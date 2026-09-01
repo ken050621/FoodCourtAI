@@ -30,22 +30,39 @@ document.addEventListener("DOMContentLoaded", async function() {
     const vendorList = document.getElementById("vendorList");
     if (vendorList) {
         const vendors = await CustomerApi.getVendors();
-        vendorList.innerHTML = '';
-        vendors.forEach(v => {
-            vendorList.innerHTML += `
-                <div class="col-12 col-md-6">
-                    <a href="/customer/menu.html?id=${v.id}" class="text-decoration-none">
-                        <div class="vendor-card p-3 d-flex justify-content-between align-items-center">
-                            <div>
-                                <h5 class="mb-1 text-dark fw-bold">${v.name}</h5>
-                                <span class="badge bg-light text-dark border">${v.category}</span>
+        
+        const renderVendors = (items) => {
+            vendorList.innerHTML = '';
+            if (items.length === 0) {
+                vendorList.innerHTML = '<div class="col-12 text-center text-muted py-4">No vendors found.</div>';
+                return;
+            }
+            items.forEach(v => {
+                vendorList.innerHTML += `
+                    <div class="col-12 col-md-6">
+                        <a href="/customer/menu.html?id=${v.id}" class="text-decoration-none">
+                            <div class="vendor-card p-3 d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h5 class="mb-1 text-dark fw-bold">${v.name}</h5>
+                                    <span class="badge bg-light text-dark border">${v.category}</span>
+                                </div>
                             </div>
-                            <div class="text-accent fw-bold"><i class="bi bi-star-fill text-warning"></i> ${v.rating}</div>
-                        </div>
-                    </a>
-                </div>
-            `;
-        });
+                        </a>
+                    </div>
+                `;
+            });
+        };
+
+        const vendorSearchInput = document.getElementById("vendorSearchInput");
+        if (vendorSearchInput) {
+            vendorSearchInput.addEventListener("input", (e) => {
+                const term = e.target.value.toLowerCase();
+                const filtered = vendors.filter(v => v.name.toLowerCase().includes(term) || v.category.toLowerCase().includes(term));
+                renderVendors(filtered);
+            });
+        }
+
+        renderVendors(vendors);
     }
 
     // ---------------------------------------------------------
@@ -53,32 +70,53 @@ document.addEventListener("DOMContentLoaded", async function() {
     // ---------------------------------------------------------
     const menuList = document.getElementById("menuList");
     if (menuList) {
-        // hardcoding vendor 1 for demo
-        const vendorId = 1; 
+        const urlParams = new URLSearchParams(window.location.search);
+        const vendorId = parseInt(urlParams.get('id')) || 1; 
         const menu = await CustomerApi.getMenu(vendorId);
         
+        let currentMenu = menu;
+
         const renderMenu = (items, container) => {
             container.innerHTML = '';
+            if (items.length === 0) {
+                container.innerHTML = '<div class="col-12 text-center text-muted py-4">No items found.</div>';
+                return;
+            }
             items.forEach(item => {
+                const availableClass = item.isAvailable ? '' : 'opacity-50';
+                const btnHtml = item.isAvailable 
+                    ? `<button class="btn btn-app btn-app-outline w-100 btn-add-cart" data-id="${item.id}">
+                           <i class="bi bi-cart-plus"></i> Add
+                       </button>`
+                    : `<button class="btn btn-secondary w-100" disabled>Sold Out</button>`;
+                
                 container.innerHTML += `
                     <div class="col-12 col-md-6 col-lg-4">
-                        <div class="food-card">
+                        <div class="food-card ${availableClass}">
                             <img src="${item.img}" class="food-img" alt="${item.name}">
                             <div class="food-card-body">
                                 <div class="d-flex justify-content-between align-items-start mb-2">
                                     <div class="food-title">${item.name}</div>
                                     <div class="food-price">RM${item.price.toFixed(2)}</div>
                                 </div>
-                                <div class="food-desc">${item.description}</div>
-                                <button class="btn btn-app btn-app-outline w-100 btn-add-cart" data-id="${item.id}">
-                                    <i class="bi bi-cart-plus"></i> Add
-                                </button>
+                                <div class="food-desc">${item.description || ''}</div>
+                                <div class="mt-2 text-muted small mb-2"><i class="bi bi-tag"></i> ${item.category || 'Main'}</div>
+                                ${btnHtml}
                             </div>
                         </div>
                     </div>
                 `;
             });
         };
+
+        const searchInput = document.getElementById("menuSearchInput");
+        if (searchInput) {
+            searchInput.addEventListener("input", (e) => {
+                const term = e.target.value.toLowerCase();
+                const filtered = menu.filter(item => item.name.toLowerCase().includes(term) || (item.description && item.description.toLowerCase().includes(term)));
+                renderMenu(filtered, menuList);
+            });
+        }
 
         renderMenu(menu, menuList);
 
@@ -222,22 +260,59 @@ document.addEventListener("DOMContentLoaded", async function() {
             let msg = "Order placed, waiting for vendor.";
             if (order.status === "Preparing") { pct = 50; msg = "Vendor is preparing your food."; }
             if (order.status === "Ready") { pct = 100; msg = "Food is ready for pickup!"; }
+            
+            let dateStr = new Date(order.createdAt).toLocaleString();
+
+            let vendorsHtml = order.vendorOrders.map(vo => {
+                let itemsHtml = vo.items.map(item => `
+                    <div class="d-flex justify-content-between small">
+                        <span>${item.qty}x ${item.name}</span>
+                        <span>RM ${item.subtotal.toFixed(2)}</span>
+                    </div>
+                    <div class="text-muted" style="font-size: 0.75rem;">(RM ${item.price.toFixed(2)} each)</div>
+                `).join('');
+                
+                let vStatusBadge = 'bg-secondary';
+                if (vo.status === 'Preparing') vStatusBadge = 'bg-info text-dark';
+                if (vo.status === 'Ready') vStatusBadge = 'bg-success';
+                
+                let vPct = 10;
+                if (vo.status === "Preparing") vPct = 50;
+                if (vo.status === "Ready") vPct = 100;
+
+                return `
+                    <div class="border rounded p-3 mb-3 bg-light">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="mb-0 fw-bold">${vo.vendorName}</h6>
+                            <span class="badge ${vStatusBadge}">${vo.status}</span>
+                        </div>
+                        <div class="progress mb-3" style="height: 5px;">
+                            <div class="progress-bar bg-accent ${vPct<100?'progress-bar-animated progress-bar-striped':''}" role="progressbar" style="width: ${vPct}%"></div>
+                        </div>
+                        ${itemsHtml}
+                    </div>
+                `;
+            }).join('');
 
             trackingInfo.innerHTML = `
                 <div class="text-center mb-4">
                     <h1 class="display-4 fw-bold text-dark">#${order.id}</h1>
-                    <p class="text-muted">Table ${order.table}</p>
+                    <p class="text-muted mb-1">Table ${order.table}</p>
+                    <p class="text-muted small">${dateStr}</p>
                 </div>
                 
-                <h5 class="fw-bold mb-3">Status: <span class="text-accent">${order.status}</span></h5>
+                <h5 class="fw-bold mb-3 text-center">Overall Status: <span class="text-accent">${order.status}</span></h5>
                 <div class="progress mb-2" style="height: 10px;">
                     <div class="progress-bar bg-accent progress-bar-striped ${pct<100?'progress-bar-animated':''}" role="progressbar" style="width: ${pct}%"></div>
                 </div>
-                <p class="text-muted small">${msg}</p>
+                <p class="text-center text-muted small mb-4">${msg}</p>
+
+                <h6 class="fw-bold mb-3">Order Details</h6>
+                ${vendorsHtml}
 
                 <hr>
-                <div class="d-flex justify-content-between fw-bold mt-3">
-                    <span>Total Paid</span>
+                <div class="d-flex justify-content-between fw-bold mt-3 fs-5">
+                    <span>Total</span>
                     <span class="text-accent">RM ${order.total.toFixed(2)}</span>
                 </div>
             `;

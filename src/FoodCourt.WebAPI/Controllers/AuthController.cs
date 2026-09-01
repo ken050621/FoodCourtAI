@@ -47,6 +47,23 @@ namespace FoodCourt.WebAPI.Controllers
                     await _context.SaveChangesAsync();
                 }
             }
+            
+            // Auto-create or reset demo admin (for prototype testing)
+            if (request.Username == "admin" && request.Password == "demo")
+            {
+                var demoAdmin = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username == "admin");
+                if (demoAdmin == null)
+                {
+                    demoAdmin = new SystemUser { Username = "admin", PasswordHash = BCrypt.Net.BCrypt.HashPassword("demo"), Role = "Admin", CreatedAt = DateTime.UtcNow };
+                    _context.SystemUsers.Add(demoAdmin);
+                    await _context.SaveChangesAsync();
+                }
+                else if (!BCrypt.Net.BCrypt.Verify("demo", demoAdmin.PasswordHash))
+                {
+                    demoAdmin.PasswordHash = BCrypt.Net.BCrypt.HashPassword("demo");
+                    await _context.SaveChangesAsync();
+                }
+            }
 #endif
 
             var user = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username == request.Username);
@@ -72,7 +89,7 @@ namespace FoodCourt.WebAPI.Controllers
                 role = user.Role
             });
         }
-
+        
         [HttpPost("logout")]
         public async Task<IActionResult> Logout()
         {

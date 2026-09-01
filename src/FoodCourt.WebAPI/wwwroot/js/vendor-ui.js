@@ -91,20 +91,23 @@ document.addEventListener("DOMContentLoaded", async function() {
     // ---------------------------------------------------------
     const menuTableBody = document.getElementById("menuTableBody");
     if (menuTableBody) {
-        const loadMenu = async () => {
-            const items = await MockApi.getMenuItems();
+        let allItems = [];
+        
+        const renderMenu = (items) => {
             menuTableBody.innerHTML = '';
-            
             if(items.length === 0) {
-                menuTableBody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No menu items found.</td></tr>';
+                menuTableBody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No menu items found.</td></tr>';
                 return;
             }
 
             items.forEach(item => {
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td class="fw-bold">${item.name} <br><small class="text-muted fw-normal">${item.description}</small></td>
-                    <td><span class="badge bg-light text-dark border">${item.category || 'Mains'}</span></td>
+                    <td>
+                        <img src="${item.img}" alt="${item.name}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px;" onerror="this.src='https://images.unsplash.com/photo-1626804475297-41609ea004eb?w=300&q=80'">
+                    </td>
+                    <td class="fw-bold">${item.name} <br><small class="text-muted fw-normal">${item.description || ''}</small></td>
+                    <td><span class="badge bg-light text-dark border">${item.category || 'Main'}</span></td>
                     <td>RM ${item.price.toFixed(2)}</td>
                     <td>${item.stock}</td>
                     <td>
@@ -113,7 +116,8 @@ document.addEventListener("DOMContentLoaded", async function() {
                         </div>
                     </td>
                     <td>
-                        <button class="btn btn-sm btn-outline-secondary py-0 px-2" title="Edit"><i class="bi bi-pencil"></i></button>
+                        <button class="btn btn-sm btn-outline-secondary py-0 px-2 edit-item-btn" data-id="${item.id}" title="Edit"><i class="bi bi-pencil"></i></button>
+                        <button class="btn btn-sm btn-outline-danger py-0 px-2 delete-item-btn" data-id="${item.id}" title="Delete"><i class="bi bi-trash"></i></button>
                     </td>
                 `;
                 menuTableBody.appendChild(tr);
@@ -125,28 +129,113 @@ document.addEventListener("DOMContentLoaded", async function() {
                     await MockApi.toggleMenuItemAvailability(id);
                 });
             });
+
+            document.querySelectorAll('.edit-item-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = parseInt(e.currentTarget.getAttribute('data-id'));
+                    const item = allItems.find(i => i.id === id);
+                    if (item) {
+                        document.getElementById('itemId').value = item.id;
+                        document.getElementById('itemName').value = item.name;
+                        document.getElementById('itemCategory').value = item.category || 'Main';
+                        document.getElementById('itemDesc').value = item.description || '';
+                        document.getElementById('itemPrice').value = item.price;
+                        document.getElementById('itemStock').value = item.stock;
+                        document.getElementById('itemImage').value = ""; // Can't set file input
+                        
+                        document.querySelector('#addItemModal .modal-title').textContent = 'Edit Menu Item';
+                        const modal = new bootstrap.Modal(document.getElementById('addItemModal'));
+                        modal.show();
+                    }
+                });
+            });
+
+            document.querySelectorAll('.delete-item-btn').forEach(btn => {
+                btn.addEventListener('click', async (e) => {
+                    if(confirm('Are you sure you want to delete this item?')) {
+                        const id = parseInt(e.currentTarget.getAttribute('data-id'));
+                        await MockApi.deleteMenuItem(id);
+                        await loadMenu();
+                    }
+                });
+            });
         };
 
+        const loadMenu = async () => {
+            allItems = await MockApi.getMenuItems();
+            filterMenu(); // apply current filters
+        };
+
+        const searchInput = document.querySelector('input[placeholder="Search menu..."]');
+        const categorySelect = document.querySelector('select.form-select');
+        
+        const filterMenu = () => {
+            const term = searchInput ? searchInput.value.toLowerCase() : '';
+            const cat = categorySelect ? categorySelect.value : 'All Categories';
+            
+            const filtered = allItems.filter(item => {
+                const matchName = item.name.toLowerCase().includes(term) || (item.description && item.description.toLowerCase().includes(term));
+                const matchCat = cat === 'All Categories' || item.category === cat;
+                return matchName && matchCat;
+            });
+            renderMenu(filtered);
+        };
+
+        if (searchInput) searchInput.addEventListener('input', filterMenu);
+        if (categorySelect) categorySelect.addEventListener('change', filterMenu);
+
         await loadMenu();
+
+        // Setup modal reset on open for Add
+        const addBtn = document.querySelector('[data-bs-target="#addItemModal"]');
+        if (addBtn) {
+            addBtn.addEventListener('click', () => {
+                document.getElementById('addItemForm').reset();
+                document.getElementById('itemId').value = '';
+                document.querySelector('#addItemModal .modal-title').textContent = 'Add New Menu Item';
+            });
+        }
 
         const addItemForm = document.getElementById("addItemForm");
         if(addItemForm) {
             addItemForm.addEventListener("submit", async (e) => {
                 e.preventDefault();
-                const newItem = {
-                    name: document.getElementById("itemName").value,
-                    category: document.getElementById("itemCategory").value,
-                    description: document.getElementById("itemDesc").value,
-                    price: parseFloat(document.getElementById("itemPrice").value),
-                    stock: parseInt(document.getElementById("itemStock").value),
-                    isAvailable: true
-                };
                 
-                await MockApi.addMenuItem(newItem);
-                const modal = bootstrap.Modal.getInstance(document.getElementById('addItemModal'));
-                modal.hide();
-                addItemForm.reset();
-                await loadMenu();
+                const formData = new FormData();
+                formData.append('Name', document.getElementById("itemName").value);
+                formData.append('Category', document.getElementById("itemCategory").value);
+                formData.append('Description', document.getElementById("itemDesc").value);
+                formData.append('Price', document.getElementById("itemPrice").value);
+                formData.append('Stock', document.getElementById("itemStock").value);
+                formData.append('IsAvailable', 'true');
+                
+                const fileInput = document.getElementById("itemImage");
+                if (fileInput.files.length > 0) {
+                    formData.append('Image', fileInput.files[0]);
+                }
+
+                const itemId = document.getElementById('itemId').value;
+                
+                let btn = addItemForm.querySelector('button[type="submit"]');
+                let origText = btn.textContent;
+                btn.disabled = true;
+                btn.textContent = 'Saving...';
+
+                try {
+                    if (itemId) {
+                        await MockApi.updateMenuItem(itemId, formData);
+                    } else {
+                        await MockApi.addMenuItem(formData);
+                    }
+                    
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('addItemModal'));
+                    modal.hide();
+                    addItemForm.reset();
+                    await loadMenu();
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = origText;
+                }
             });
         }
     }

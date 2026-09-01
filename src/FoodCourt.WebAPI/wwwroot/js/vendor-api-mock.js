@@ -67,16 +67,27 @@ const MockApi = {
         return [];
     },
 
-    addMenuItem: async function(item) {
+    addMenuItem: async function(formData) {
         const res = await fetch('/api/menuitem', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(item)
+            body: formData
         });
-        if (res.ok) {
-            return { success: true, item: await res.json() };
-        }
-        return { success: false };
+        return { success: res.ok };
+    },
+
+    updateMenuItem: async function(id, formData) {
+        const res = await fetch(`/api/menuitem/${id}`, {
+            method: 'PUT',
+            body: formData
+        });
+        return { success: res.ok };
+    },
+
+    deleteMenuItem: async function(id) {
+        const res = await fetch(`/api/menuitem/${id}`, {
+            method: 'DELETE'
+        });
+        return { success: res.ok };
     },
 
     toggleMenuItemAvailability: async function(id) {

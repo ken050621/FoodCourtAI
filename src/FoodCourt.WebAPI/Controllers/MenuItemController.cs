@@ -12,41 +12,39 @@ namespace FoodCourt.WebAPI.Controllers
     public class MenuItemController : ControllerBase
     {
         private readonly FoodCourtDbContext _context;
+        private readonly IWebHostEnvironment _env;
 
-        public MenuItemController(FoodCourtDbContext context)
+        public MenuItemController(FoodCourtDbContext context, IWebHostEnvironment env)
         {
             _context = context;
+            _env = env;
         }
 
-        // GET: api/menuitem/vendor/1
-        // Public endpoint for customers to get a vendor's menu
         [HttpGet("vendor/{vendorId}")]
         public async Task<IActionResult> GetVendorMenu(int vendorId)
         {
             var menuItems = await _context.MenuItems
-                .Where(m => m.VendorId == vendorId && m.IsAvailable)
+                .Where(m => m.VendorId == vendorId)
                 .Select(m => new {
                     id = m.MenuItemId,
                     name = m.Name,
                     description = m.Description,
                     price = m.Price,
-                    img = m.ImageUrl ?? "https://images.unsplash.com/photo-1626804475297-41609ea004eb?w=300&q=80",
-                    category = "Mains", // Simplified for now since Category isn't in DB yet
-                    stock = m.StockQuantity
+                    img = m.ImageUrl,
+                    category = m.Category,
+                    stock = m.StockQuantity,
+                    isAvailable = m.IsAvailable
                 })
                 .ToListAsync();
 
             return Ok(menuItems);
         }
 
-        // POST: api/menuitem/recommendations
         [HttpPost("recommendations")]
         public async Task<IActionResult> GetRecommendations([FromBody] List<int> cartItemIds)
         {
             if (cartItemIds == null || !cartItemIds.Any())
-            {
                 return Ok(new List<object>());
-            }
 
             var recommendedItemIds = await _context.AssociationRules
                 .Where(ar => cartItemIds.Contains(ar.AntecedentItemId) && !cartItemIds.Contains(ar.ConsequentItemId))
@@ -58,9 +56,7 @@ namespace FoodCourt.WebAPI.Controllers
                 .ToListAsync();
 
             if (!recommendedItemIds.Any())
-            {
                 return Ok(new List<object>());
-            }
 
             var recommendedItems = await _context.MenuItems
                 .Where(m => recommendedItemIds.Contains(m.MenuItemId) && m.IsAvailable)
@@ -69,17 +65,16 @@ namespace FoodCourt.WebAPI.Controllers
                     name = m.Name,
                     description = m.Description,
                     price = m.Price,
-                    img = m.ImageUrl ?? "https://images.unsplash.com/photo-1626804475297-41609ea004eb?w=300&q=80",
-                    category = "Mains",
-                    stock = m.StockQuantity
+                    img = m.ImageUrl,
+                    category = m.Category,
+                    stock = m.StockQuantity,
+                    isAvailable = m.IsAvailable
                 })
                 .ToListAsync();
 
             return Ok(recommendedItems);
         }
 
-        // GET: api/menuitem
-        // Protected endpoint for vendors to get their own menu
         [Authorize]
         [HttpGet]
         public async Task<IActionResult> GetMyMenu()
@@ -94,8 +89,8 @@ namespace FoodCourt.WebAPI.Controllers
                     name = m.Name,
                     description = m.Description,
                     price = m.Price,
-                    img = m.ImageUrl ?? "https://images.unsplash.com/photo-1626804475297-41609ea004eb?w=300&q=80",
-                    category = "Mains",
+                    img = m.ImageUrl,
+                    category = m.Category,
                     stock = m.StockQuantity,
                     isAvailable = m.IsAvailable
                 })
@@ -104,10 +99,9 @@ namespace FoodCourt.WebAPI.Controllers
             return Ok(menuItems);
         }
 
-        // POST: api/menuitem
         [Authorize]
         [HttpPost]
-        public async Task<IActionResult> AddMenuItem([FromBody] MenuItemDto request)
+        public async Task<IActionResult> AddMenuItem([FromForm] MenuItemDto request)
         {
             var vendorId = await GetCurrentVendorId();
             if (vendorId == null) return Unauthorized(new { message = "Vendor profile not found" });
@@ -117,42 +111,90 @@ namespace FoodCourt.WebAPI.Controllers
                 VendorId = vendorId.Value,
                 Name = request.Name,
                 Description = request.Description,
+                Category = string.IsNullOrWhiteSpace(request.Category) ? "Main" : request.Category,
                 Price = request.Price,
                 StockQuantity = request.Stock,
-                IsAvailable = request.IsAvailable,
-                ImageUrl = "https://images.unsplash.com/photo-1626804475297-41609ea004eb?w=300&q=80"
+                IsAvailable = request.IsAvailable
             };
+
+            if (request.Image != null)
+            {
+                menuItem.ImageUrl = await SaveImageAsync(request.Image);
+            }
 
             _context.MenuItems.Add(menuItem);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction(nameof(GetMyMenu), new { id = menuItem.MenuItemId }, new {
-                id = menuItem.MenuItemId,
-                name = menuItem.Name,
-                description = menuItem.Description,
-                price = menuItem.Price,
-                stock = menuItem.StockQuantity,
-                isAvailable = menuItem.IsAvailable,
-                category = "Mains",
-                img = menuItem.ImageUrl
-            });
+            return Ok(new { success = true });
         }
 
-        // PUT: api/menuitem/{id}/toggle
+        [Authorize]
+        [HttpPut("{id}")]
+        public async Task<IActionResult> UpdateMenuItem(int id, [FromForm] MenuItemDto request)
+        {
+            var vendorId = await GetCurrentVendorId();
+            if (vendorId == null) return Unauthorized();
+
+            var menuItem = await _context.MenuItems.FirstOrDefaultAsync(m => m.MenuItemId == id && m.VendorId == vendorId);
+            if (menuItem == null) return NotFound();
+
+            menuItem.Name = request.Name;
+            menuItem.Description = request.Description;
+            menuItem.Category = string.IsNullOrWhiteSpace(request.Category) ? "Main" : request.Category;
+            menuItem.Price = request.Price;
+            menuItem.StockQuantity = request.Stock;
+            menuItem.IsAvailable = request.IsAvailable;
+
+            if (request.Image != null)
+            {
+                menuItem.ImageUrl = await SaveImageAsync(request.Image);
+            }
+
+            await _context.SaveChangesAsync();
+            return Ok(new { success = true });
+        }
+
+        [Authorize]
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteMenuItem(int id)
+        {
+            var vendorId = await GetCurrentVendorId();
+            if (vendorId == null) return Unauthorized();
+
+            var menuItem = await _context.MenuItems.FirstOrDefaultAsync(m => m.MenuItemId == id && m.VendorId == vendorId);
+            if (menuItem == null) return NotFound();
+
+            _context.MenuItems.Remove(menuItem);
+            await _context.SaveChangesAsync();
+            return Ok(new { success = true });
+        }
+
         [Authorize]
         [HttpPut("{id}/toggle")]
         public async Task<IActionResult> ToggleAvailability(int id)
         {
             var vendorId = await GetCurrentVendorId();
-            if (vendorId == null) return Unauthorized(new { message = "Vendor profile not found" });
+            if (vendorId == null) return Unauthorized();
 
             var menuItem = await _context.MenuItems.FirstOrDefaultAsync(m => m.MenuItemId == id && m.VendorId == vendorId);
             if (menuItem == null) return NotFound();
 
             menuItem.IsAvailable = !menuItem.IsAvailable;
             await _context.SaveChangesAsync();
-
             return Ok(new { success = true, isAvailable = menuItem.IsAvailable });
+        }
+
+        private async Task<string> SaveImageAsync(IFormFile file)
+        {
+            var uploadsFolder = Path.Combine(_env.WebRootPath, "images", "menu");
+            if (!Directory.Exists(uploadsFolder)) Directory.CreateDirectory(uploadsFolder);
+            var uniqueFileName = Guid.NewGuid().ToString() + Path.GetExtension(file.FileName);
+            var filePath = Path.Combine(uploadsFolder, uniqueFileName);
+            using (var stream = new FileStream(filePath, FileMode.Create))
+            {
+                await file.CopyToAsync(stream);
+            }
+            return "/images/menu/" + uniqueFileName;
         }
 
         private async Task<int?> GetCurrentVendorId()
@@ -173,5 +215,6 @@ namespace FoodCourt.WebAPI.Controllers
         public decimal Price { get; set; }
         public int Stock { get; set; }
         public bool IsAvailable { get; set; }
+        public IFormFile? Image { get; set; }
     }
 }

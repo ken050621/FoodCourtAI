@@ -163,7 +163,12 @@ namespace FoodCourt.WebAPI.Controllers
                     vendorOrderId = vo.VendorOrderId,
                     vendorName = vo.Vendor?.VendorName,
                     status = vo.Status,
-                    items = vo.OrderItems.Select(oi => new { name = oi.MenuItem?.Name, qty = oi.Quantity })
+                    items = vo.OrderItems.Select(oi => new { 
+                        name = oi.MenuItem?.Name, 
+                        qty = oi.Quantity,
+                        price = oi.UnitPrice,
+                        subtotal = oi.Subtotal
+                    })
                 })
             };
 

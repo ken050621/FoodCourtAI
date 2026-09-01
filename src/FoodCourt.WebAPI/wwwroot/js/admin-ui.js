@@ -1,0 +1,96 @@
+// admin-ui.js
+// Client-side logic for the System Administration Module
+
+const AdminApi = {
+    login: async function(username, password) {
+        const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Invalid credentials');
+        }
+        const data = await res.json();
+        
+        // Strict client-side check. 
+        // Backend also enforces via [Authorize(Roles = "Admin")] on future endpoints.
+        if (data.role !== 'Admin') {
+            await this.logout();
+            throw new Error('Access denied. Administrator privileges required.');
+        }
+        
+        localStorage.setItem("admin_token", "logged_in");
+        return data;
+    },
+
+    logout: async function() {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        localStorage.removeItem("admin_token");
+        window.location.href = "/admin/login.html";
+    },
+
+    checkAuth: async function() {
+        if (!localStorage.getItem("admin_token")) {
+            window.location.href = "/admin/login.html";
+            return null;
+        }
+        
+        const res = await fetch('/api/auth/me');
+        if (res.ok) {
+            const data = await res.json();
+            if (data.role !== 'Admin') {
+                this.logout();
+                return null;
+            }
+            return data;
+        } else {
+            this.logout();
+            return null;
+        }
+    }
+};
+
+document.addEventListener('DOMContentLoaded', async () => {
+    // 1. Login Form Handling
+    const loginForm = document.getElementById("adminLoginForm");
+    if (loginForm) {
+        loginForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById("btnLogin");
+            const errBox = document.getElementById("loginError");
+            btn.disabled = true;
+            btn.textContent = "Authenticating...";
+            errBox.classList.add("d-none");
+
+            try {
+                await AdminApi.login(
+                    document.getElementById("username").value,
+                    document.getElementById("password").value
+                );
+                window.location.href = "/admin/dashboard.html";
+            } catch (err) {
+                errBox.textContent = err.message;
+                errBox.classList.remove("d-none");
+                btn.disabled = false;
+                btn.textContent = "Login";
+            }
+        });
+    }
+
+    // 2. Dashboard Auth Protection & Profile Loading
+    const adminNameDisplay = document.getElementById("adminNameDisplay");
+    if (adminNameDisplay) {
+        const user = await AdminApi.checkAuth();
+        if (user) {
+            adminNameDisplay.textContent = user.username;
+        }
+    }
+
+    // 3. Logout Handling
+    const logoutBtn = document.getElementById("btnLogout");
+    if (logoutBtn) {
+        logoutBtn.addEventListener('click', () => AdminApi.logout());
+    }
+});
