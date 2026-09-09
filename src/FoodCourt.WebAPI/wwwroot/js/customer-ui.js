@@ -227,6 +227,14 @@ document.addEventListener("DOMContentLoaded", async function() {
         
         checkoutForm.addEventListener("submit", async (e) => {
             e.preventDefault();
+            
+            const cartItems = CustomerApi.getCart();
+            if (!cartItems || cartItems.length === 0) {
+                alert("Your cart is empty! Please add items before checking out.");
+                window.location.href = "/customer/home.html";
+                return;
+            }
+
             const btn = document.getElementById("btnPlaceOrder");
             btn.disabled = true;
             btn.textContent = "Processing...";
