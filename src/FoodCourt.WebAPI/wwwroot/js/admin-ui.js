@@ -131,6 +131,21 @@ const AdminApi = {
             throw new Error(err.message || 'Failed to generate QR');
         }
         return await res.json();
+    },
+
+    getAiRules: async function() {
+        const res = await fetch('/api/admin/ai/rules');
+        if (!res.ok) throw new Error('Failed to fetch AI rules');
+        return await res.json();
+    },
+
+    runAiTraining: async function() {
+        const res = await fetch('/api/admin/ai/train', { method: 'POST' });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to run training');
+        }
+        return await res.json();
     }
 };
 
@@ -226,5 +241,59 @@ document.addEventListener('DOMContentLoaded', async () => {
                 btn.textContent = orig;
             }
         });
+    }
+
+    // 5. AI Engine Management
+    const rulesTbody = document.getElementById("rulesTbody");
+    if (rulesTbody) {
+        const loadRules = async () => {
+            try {
+                const rules = await AdminApi.getAiRules();
+                if (rules.length === 0) {
+                    rulesTbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No rules generated yet. Run training to generate.</td></tr>';
+                    return;
+                }
+                rulesTbody.innerHTML = rules.map(r => `
+                    <tr>
+                        <td>${r.id}</td>
+                        <td class="fw-bold">${r.antecedent}</td>
+                        <td><i class="bi bi-arrow-right text-muted"></i></td>
+                        <td class="fw-bold">${r.consequent}</td>
+                        <td><span class="badge bg-success">Lift: ${r.lift.toFixed(2)}</span></td>
+                        <td>Conf: ${(r.confidence * 100).toFixed(0)}%</td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                rulesTbody.innerHTML = `<tr><td colspan="6" class="text-danger">Error: ${err.message}</td></tr>`;
+            }
+        };
+
+        await loadRules();
+
+        const btnTrain = document.getElementById("btnRunTraining");
+        const logBox = document.getElementById("trainingLog");
+        if (btnTrain) {
+            btnTrain.addEventListener('click', async () => {
+                const orig = btnTrain.innerHTML;
+                btnTrain.disabled = true;
+                btnTrain.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Training...';
+                logBox.classList.add("d-none");
+                
+                try {
+                    const result = await AdminApi.runAiTraining();
+                    logBox.textContent = result.log;
+                    logBox.classList.remove("d-none", "alert-danger");
+                    logBox.classList.add("alert-success");
+                    await loadRules();
+                } catch (err) {
+                    logBox.textContent = err.message;
+                    logBox.classList.remove("d-none", "alert-success");
+                    logBox.classList.add("alert-danger");
+                } finally {
+                    btnTrain.disabled = false;
+                    btnTrain.innerHTML = orig;
+                }
+            });
+        }
     }
 });
