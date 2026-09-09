@@ -49,6 +49,47 @@ const AdminApi = {
             this.logout();
             return null;
         }
+    },
+
+    getVendors: async function() {
+        const res = await fetch('/api/admin/vendors');
+        if (!res.ok) throw new Error('Failed to fetch vendors');
+        return await res.json();
+    },
+
+    createVendor: async function(data) {
+        const res = await fetch('/api/admin/vendors', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to create vendor');
+        }
+        return await res.json();
+    },
+
+    updateVendor: async function(id, data) {
+        const res = await fetch(`/api/admin/vendors/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to update vendor');
+        }
+        return await res.json();
+    },
+
+    deleteVendor: async function(id) {
+        const res = await fetch(`/api/admin/vendors/${id}`, { method: 'DELETE' });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to delete vendor');
+        }
+        return await res.json();
     }
 };
 
