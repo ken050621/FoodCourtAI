@@ -21,17 +21,23 @@
                 <a href="/admin/dashboard.html" class="nav-link active">
                     <i class="bi bi-speedometer2"></i> Dashboard
                 </a>
-                <a href="/admin/vendors.html" class="nav-link" title="Vendor Management">
+                <a href="/admin/vendors.html" class="nav-link">
                     <i class="bi bi-shop"></i> Vendor Mgmt
                 </a>
-                <a href="/admin/tables.html" class="nav-link" title="Tables & QR Mgmt"><i class="bi bi-qr-code"></i> Tables & QR</a><a href="/admin/reports.html" class="nav-link">
+                <a href="/admin/tables.html" class="nav-link">
+                    <i class="bi bi-qr-code"></i> Tables & QR
+                </a>
+                <a href="/admin/reports.html" class="nav-link">
                     <i class="bi bi-bar-chart-line"></i> Reports
+                </a>
+                <a href="/admin/ai.html" class="nav-link">
+                    <i class="bi bi-robot"></i> AI Engine
                 </a>
             </div>
 
             <div class="sidebar-footer">
                 <div class="d-flex align-items-center gap-2 text-muted small px-3 py-2 mb-2">
-                    <i class="bi bi-info-circle"></i> Phase 1 System
+                    <i class="bi bi-info-circle"></i> Phase 10 System
                 </div>
                 <button id="btnLogout" class="btn btn-link nav-link text-muted small w-100 text-start px-0 py-1 mt-2">
                     <i class="bi bi-box-arrow-right me-2"></i>Logout
@@ -51,36 +57,52 @@
                 </div>
             </div>
 
-            <!-- Page Content -->
-            <div class="pos-card p-5 text-center mb-4">
-                <div class="display-1 text-accent mb-3"><i class="bi bi-check-circle-fill"></i></div>
-                <h2 class="fw-bold text-dark">Welcome to the Administration Portal</h2>
-                <p class="text-muted lead">You have successfully authenticated as a System Administrator.</p>
-                
-                <div class="row justify-content-center mt-5">
-                    <div class="col-md-5">
-                        <div class="card bg-light border-0">
-                            <div class="card-body">
-                                <h5 class="fw-bold text-secondary"><i class="bi bi-shop text-accent me-2"></i>Vendor Management</h5>
-                                <p class="small text-muted mb-0">Create, modify, and delete independent stall vendor accounts. (Phase 2)</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-5">
-                        <div class="card bg-light border-0">
-                            <div class="card-body">
-                                <h5 class="fw-bold text-secondary"><i class="bi bi-bar-chart-line text-accent me-2"></i>Reporting Module</h5>
-                                <p class="small text-muted mb-0">Extract business intelligence, daily sales, and inventory forecasts. (Phase 3)</p>
-                            </div>
+            <!-- Dashboard Metrics -->
+            <div class="row g-4 mb-4">
+                <div class="col-md-3">
+                    <div class="card bg-white border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted fw-bold mb-2"><i class="bi bi-shop text-accent me-2"></i>Active Vendors</h6>
+                            <h2 class="fw-bold text-dark mb-0" id="metricVendors">--</h2>
                         </div>
                     </div>
                 </div>
+                <div class="col-md-3">
+                    <div class="card bg-white border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted fw-bold mb-2"><i class="bi bi-qr-code text-accent me-2"></i>Registered Tables</h6>
+                            <h2 class="fw-bold text-dark mb-0" id="metricTables">--</h2>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-white border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted fw-bold mb-2"><i class="bi bi-robot text-accent me-2"></i>Active AI Rules</h6>
+                            <h2 class="fw-bold text-dark mb-0" id="metricAiRules">--</h2>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-white border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <h6 class="text-muted fw-bold mb-2"><i class="bi bi-cash-stack text-accent me-2"></i>Total Revenue</h6>
+                            <h2 class="fw-bold text-dark mb-0" id="metricRevenue">--</h2>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pos-card p-5 text-center mb-4">
+                <div class="display-1 text-accent mb-3"><i class="bi bi-check-circle-fill"></i></div>
+                <h2 class="fw-bold text-dark">Welcome to the Final Administration Portal</h2>
+                <p class="text-muted lead">The FoodCourt AI system implementation is complete and online.</p>
             </div>
         </main>
     </div>
 
     <!-- Client-side Logic -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="/js/admin-ui.js?v=2"></script>
+    <script src="/js/admin-ui.js?v=3"></script>
 </body>
 </html>

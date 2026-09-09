@@ -146,6 +146,12 @@ const AdminApi = {
             throw new Error(err.message || 'Failed to run training');
         }
         return await res.json();
+    },
+
+    getMetrics: async function() {
+        const res = await fetch('/api/admin/dashboard/metrics');
+        if (!res.ok) throw new Error('Failed to fetch metrics');
+        return await res.json();
     }
 };
 
@@ -182,6 +188,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         const user = await AdminApi.checkAuth();
         if (user) {
             adminNameDisplay.textContent = user.username;
+        }
+
+        // Fetch metrics if we are on dashboard
+        const metricVendors = document.getElementById("metricVendors");
+        if (metricVendors) {
+            try {
+                const metrics = await AdminApi.getMetrics();
+                metricVendors.textContent = metrics.totalVendors;
+                document.getElementById("metricTables").textContent = metrics.totalTables;
+                document.getElementById("metricAiRules").textContent = metrics.totalAiRules;
+                document.getElementById("metricRevenue").textContent = "RM " + metrics.totalRevenue.toFixed(2);
+            } catch (err) {
+                console.error("Could not load metrics", err);
+            }
         }
     }
 
