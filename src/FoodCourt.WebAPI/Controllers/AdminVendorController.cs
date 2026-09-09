@@ -40,6 +40,13 @@ namespace FoodCourt.WebAPI.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateVendor([FromBody] CreateVendorDto request)
         {
+            if (string.IsNullOrWhiteSpace(request.Username))
+                return BadRequest(new { message = "Username is required." });
+            if (string.IsNullOrWhiteSpace(request.Password))
+                return BadRequest(new { message = "Password is required." });
+            if (string.IsNullOrWhiteSpace(request.Name))
+                return BadRequest(new { message = "Stall name is required." });
+
             if (await _context.SystemUsers.AnyAsync(u => u.Username == request.Username))
             {
                 return BadRequest(new { message = "Username already exists." });
@@ -73,11 +80,25 @@ namespace FoodCourt.WebAPI.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateVendor(int id, [FromBody] UpdateVendorDto request)
         {
+            if (string.IsNullOrWhiteSpace(request.Username))
+                return BadRequest(new { message = "Username is required." });
+            if (string.IsNullOrWhiteSpace(request.Name))
+                return BadRequest(new { message = "Stall name is required." });
+
             var vendor = await _context.Vendors
                 .Include(v => v.SystemUser)
                 .FirstOrDefaultAsync(v => v.VendorId == id);
 
             if (vendor == null) return NotFound();
+
+            if (vendor.SystemUser != null && vendor.SystemUser.Username != request.Username)
+            {
+                if (await _context.SystemUsers.AnyAsync(u => u.Username == request.Username))
+                {
+                    return BadRequest(new { message = "Username already exists." });
+                }
+                vendor.SystemUser.Username = request.Username;
+            }
 
             vendor.VendorName = request.Name;
             vendor.Description = request.Description;
@@ -135,6 +156,7 @@ namespace FoodCourt.WebAPI.Controllers
 
     public class UpdateVendorDto
     {
+        public string Username { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string? Description { get; set; }
         public string? Password { get; set; } // Optional

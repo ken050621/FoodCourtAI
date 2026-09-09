@@ -187,6 +187,7 @@
             document.getElementById("vendorId").value = "";
             document.getElementById("vendorUsername").disabled = false;
             document.getElementById("vendorPassword").required = true;
+            document.getElementById("usernameHelp").textContent = "Cannot be empty. Must be unique.";
             document.getElementById("usernameHelp").classList.remove("d-none");
             document.getElementById("vendorIsActive").checked = true;
         }
@@ -199,9 +200,10 @@
             document.getElementById("vendorName").value = v.name;
             document.getElementById("vendorDescription").value = v.description || "";
             document.getElementById("vendorUsername").value = v.username;
-            document.getElementById("vendorUsername").disabled = true; // Cannot change username
+            document.getElementById("vendorUsername").disabled = false; // Allow changing username
             document.getElementById("vendorPassword").required = false; // Optional for edit
-            document.getElementById("usernameHelp").classList.add("d-none");
+            document.getElementById("usernameHelp").textContent = "Cannot be empty. Must be unique.";
+            document.getElementById("usernameHelp").classList.remove("d-none");
             document.getElementById("vendorIsActive").checked = v.isActive;
             
             if (!vendorModalInstance) {
@@ -217,6 +219,7 @@
             
             const id = document.getElementById("vendorId").value;
             const data = {
+                username: document.getElementById("vendorUsername").value,
                 name: document.getElementById("vendorName").value,
                 description: document.getElementById("vendorDescription").value,
                 isActive: document.getElementById("vendorIsActive").checked
@@ -229,7 +232,6 @@
                 if (id) {
                     await AdminApi.updateVendor(id, data);
                 } else {
-                    data.username = document.getElementById("vendorUsername").value;
                     await AdminApi.createVendor(data);
                 }
                 
