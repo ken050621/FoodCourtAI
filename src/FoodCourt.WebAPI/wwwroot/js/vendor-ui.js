@@ -3,10 +3,10 @@ document.addEventListener("DOMContentLoaded", async function() {
     
     // Auth Check
     if (!window.location.pathname.includes("login.html")) {
-        MockApi.requireAuth();
+        VendorApi.requireAuth();
         
         // Vendor Name Population
-        const stats = await MockApi.getDashboardStats();
+        const stats = await VendorApi.getDashboardStats();
         document.querySelectorAll(".vendor-name-display").forEach(el => el.textContent = stats.vendorName);
     }
 
@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", async function() {
     const logoutBtns = document.querySelectorAll(".btnLogout");
     logoutBtns.forEach(btn => {
         btn.addEventListener("click", async () => {
-            await MockApi.logout();
+            await VendorApi.logout();
             window.location.href = "/vendor/login.html";
         });
     });
@@ -36,7 +36,7 @@ document.addEventListener("DOMContentLoaded", async function() {
             try {
                 const username = document.getElementById("username").value;
                 const password = document.getElementById("password").value;
-                await MockApi.login(username, password);
+                await VendorApi.login(username, password);
                 window.location.href = "/vendor/dashboard.html";
             } catch (err) {
                 errorDiv.textContent = err.message;
@@ -51,7 +51,7 @@ document.addEventListener("DOMContentLoaded", async function() {
     // PAGE: DASHBOARD
     // ---------------------------------------------------------
     if (document.getElementById("dashboardStats")) {
-        const stats = await MockApi.getDashboardStats();
+        const stats = await VendorApi.getDashboardStats();
         
         document.getElementById("statTotalOrders").textContent = stats.totalOrders;
         document.getElementById("statPending").textContent = stats.pendingCount;
@@ -62,7 +62,7 @@ document.addEventListener("DOMContentLoaded", async function() {
         // Load recent orders table
         const recentOrdersBody = document.getElementById("recentOrdersBody");
         if (recentOrdersBody) {
-            const orders = await MockApi.getOrders();
+            const orders = await VendorApi.getOrders();
             if (orders.length === 0) {
                 recentOrdersBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No recent orders.</td></tr>';
             } else {
@@ -126,7 +126,7 @@ document.addEventListener("DOMContentLoaded", async function() {
             document.querySelectorAll('.toggle-availability').forEach(toggle => {
                 toggle.addEventListener('change', async (e) => {
                     const id = parseInt(e.target.getAttribute('data-id'));
-                    await MockApi.toggleMenuItemAvailability(id);
+                    await VendorApi.toggleMenuItemAvailability(id);
                 });
             });
 
@@ -154,7 +154,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                 btn.addEventListener('click', async (e) => {
                     if(confirm('Are you sure you want to delete this item?')) {
                         const id = parseInt(e.currentTarget.getAttribute('data-id'));
-                        await MockApi.deleteMenuItem(id);
+                        await VendorApi.deleteMenuItem(id);
                         await loadMenu();
                     }
                 });
@@ -162,7 +162,7 @@ document.addEventListener("DOMContentLoaded", async function() {
         };
 
         const loadMenu = async () => {
-            allItems = await MockApi.getMenuItems();
+            allItems = await VendorApi.getMenuItems();
             filterMenu(); // apply current filters
         };
 
@@ -223,9 +223,9 @@ document.addEventListener("DOMContentLoaded", async function() {
 
                 try {
                     if (itemId) {
-                        await MockApi.updateMenuItem(itemId, formData);
+                        await VendorApi.updateMenuItem(itemId, formData);
                     } else {
-                        await MockApi.addMenuItem(formData);
+                        await VendorApi.addMenuItem(formData);
                     }
                     
                     const modal = bootstrap.Modal.getInstance(document.getElementById('addItemModal'));
@@ -245,7 +245,7 @@ document.addEventListener("DOMContentLoaded", async function() {
     // ---------------------------------------------------------
     if (document.getElementById("ordersBoard")) {
         const loadOrders = async () => {
-            const orders = await MockApi.getOrders();
+            const orders = await VendorApi.getOrders();
             
             const pendingCol = document.getElementById("colPending");
             const preparingCol = document.getElementById("colPreparing");
@@ -294,7 +294,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                     const nextStatus = e.target.getAttribute('data-next');
                     e.target.disabled = true;
                     e.target.textContent = 'Updating...';
-                    await MockApi.updateOrderStatus(id, nextStatus);
+                    await VendorApi.updateOrderStatus(id, nextStatus);
                     loadOrders();
                 });
             });
