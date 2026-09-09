@@ -16,8 +16,13 @@ const MockApi = {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.message || 'Invalid credentials');
         }
+        const data = await res.json();
+        if (data.role !== "Vendor") {
+            await fetch('/api/auth/logout', { method: 'POST' }); // clear the incorrect cookie
+            throw new Error("Access Denied: Not a vendor account");
+        }
         localStorage.setItem("mock_vendor_token", "logged_in");
-        return await res.json();
+        return data;
     },
 
     logout: async function() {
@@ -41,10 +46,19 @@ const MockApi = {
         const authRes = await fetch('/api/auth/me');
         if (authRes.ok) {
             const authData = await authRes.json();
+            if (authData.role !== 'Vendor') {
+                this.logout();
+                window.location.href = "/vendor/login.html";
+                throw new Error("Not a vendor");
+            }
             if (authData.vendorName) {
                 vName = authData.vendorName;
                 this.state.vendorName = vName; // cache it
             }
+        } else {
+            this.logout();
+            window.location.href = "/vendor/login.html";
+            throw new Error("Unauthenticated");
         }
         
         const orders = await this.getOrders();

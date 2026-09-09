@@ -75,7 +75,7 @@ namespace FoodCourt.WebAPI.Controllers
             return Ok(recommendedItems);
         }
 
-        [Authorize]
+        [Authorize(Roles = "Vendor")]
         [HttpGet]
         public async Task<IActionResult> GetMyMenu()
         {
@@ -99,7 +99,7 @@ namespace FoodCourt.WebAPI.Controllers
             return Ok(menuItems);
         }
 
-        [Authorize]
+        [Authorize(Roles = "Vendor")]
         [HttpPost]
         public async Task<IActionResult> AddMenuItem([FromForm] MenuItemDto request)
         {
@@ -128,7 +128,7 @@ namespace FoodCourt.WebAPI.Controllers
             return Ok(new { success = true });
         }
 
-        [Authorize]
+        [Authorize(Roles = "Vendor")]
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateMenuItem(int id, [FromForm] MenuItemDto request)
         {

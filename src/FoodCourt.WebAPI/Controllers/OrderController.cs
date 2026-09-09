@@ -177,7 +177,7 @@ namespace FoodCourt.WebAPI.Controllers
 
         // GET: api/order/vendor
         // Protected endpoint for Vendor to fetch active orders
-        [Authorize]
+        [Authorize(Roles = "Vendor")]
         [HttpGet("vendor")]
         public async Task<IActionResult> GetVendorOrders()
         {
@@ -214,7 +214,7 @@ namespace FoodCourt.WebAPI.Controllers
         }
 
         // PUT: api/order/vendor/{vendorOrderId}/status
-        [Authorize]
+        [Authorize(Roles = "Vendor")]
         [HttpPut("vendor/{vendorOrderId}/status")]
         public async Task<IActionResult> UpdateVendorOrderStatus(int vendorOrderId, [FromBody] UpdateStatusRequest request)
         {
