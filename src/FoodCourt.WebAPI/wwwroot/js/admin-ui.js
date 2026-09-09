@@ -116,6 +116,21 @@ const AdminApi = {
             throw new Error(err.message || 'Failed to fetch monthly report');
         }
         return await res.json();
+    },
+
+    getTables: async function() {
+        const res = await fetch('/api/table');
+        if (!res.ok) throw new Error('Failed to fetch tables');
+        return await res.json();
+    },
+
+    generateQr: async function(tableNumber) {
+        const res = await fetch(`/api/table/${tableNumber}/generate-qr`, { method: 'POST' });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to generate QR');
+        }
+        return await res.json();
     }
 };
 
@@ -159,5 +174,57 @@ document.addEventListener('DOMContentLoaded', async () => {
     const logoutBtn = document.getElementById("btnLogout");
     if (logoutBtn) {
         logoutBtn.addEventListener('click', () => AdminApi.logout());
+    }
+
+    // 4. Tables Management
+    const tablesTbody = document.getElementById("tablesTbody");
+    if (tablesTbody) {
+        const loadTables = async () => {
+            try {
+                const tables = await AdminApi.getTables();
+                if (tables.length === 0) {
+                    tablesTbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">No tables generated yet.</td></tr>';
+                    return;
+                }
+                tablesTbody.innerHTML = tables.map(t => `
+                    <tr>
+                        <td class="fw-bold">${t.id}</td>
+                        <td>Table ${t.tableNumber}</td>
+                        <td class="text-end">
+                            ${t.qrCodeImage ? `<img src="${t.qrCodeImage}" alt="QR" width="60" class="border p-1 bg-white">` : '<span class="text-muted small">None</span>'}
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                tablesTbody.innerHTML = `<tr><td colspan="3" class="text-danger">Error: ${err.message}</td></tr>`;
+            }
+        };
+
+        await loadTables();
+
+        const qrForm = document.getElementById("generateQrForm");
+        qrForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = qrForm.querySelector('button[type="submit"]');
+            const orig = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = "Generating...";
+            
+            try {
+                const result = await AdminApi.generateQr(document.getElementById("newTableNumber").value);
+                
+                const qrResult = document.getElementById("qrResult");
+                document.getElementById("qrImage").src = result.qrCodeImage;
+                document.getElementById("qrUrl").textContent = result.url;
+                qrResult.classList.remove("d-none");
+                
+                await loadTables();
+            } catch (err) {
+                alert("Failed to generate QR: " + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = orig;
+            }
+        });
     }
 });

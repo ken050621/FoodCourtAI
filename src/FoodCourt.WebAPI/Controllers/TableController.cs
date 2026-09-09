@@ -18,7 +18,22 @@ namespace FoodCourt.WebAPI.Controllers
             _context = context;
         }
 
-        [Authorize]
+        [Authorize(Roles = "Admin")]
+        [HttpGet]
+        public async Task<IActionResult> GetTables()
+        {
+            var tables = await _context.Tables
+                .Select(t => new {
+                    id = t.TableId,
+                    tableNumber = t.TableNumber,
+                    qrCodeImage = t.QRCodeImage
+                })
+                .OrderBy(t => t.tableNumber)
+                .ToListAsync();
+            return Ok(tables);
+        }
+
+        [Authorize(Roles = "Admin")]
         [HttpPost("{tableNumber}/generate-qr")]
         public async Task<IActionResult> GenerateQrCode(string tableNumber)
         {
