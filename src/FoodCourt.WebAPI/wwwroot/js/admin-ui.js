@@ -90,6 +90,32 @@ const AdminApi = {
             throw new Error(err.message || 'Failed to delete vendor');
         }
         return await res.json();
+    },
+
+    getDailyReport: async function(startDate, endDate) {
+        const params = new URLSearchParams();
+        if (startDate) params.append('startDate', startDate);
+        if (endDate) params.append('endDate', endDate);
+        
+        const res = await fetch(`/api/admin/reports/daily?${params.toString()}`);
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to fetch daily report');
+        }
+        return await res.json();
+    },
+
+    getMonthlyReport: async function(startDate, endDate) {
+        const params = new URLSearchParams();
+        if (startDate) params.append('startDate', startDate);
+        if (endDate) params.append('endDate', endDate);
+        
+        const res = await fetch(`/api/admin/reports/monthly?${params.toString()}`);
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to fetch monthly report');
+        }
+        return await res.json();
     }
 };
 
