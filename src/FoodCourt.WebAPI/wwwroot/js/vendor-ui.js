@@ -1,4 +1,53 @@
 // vendor-ui.js
+
+// --- Generic Table Search Module ---
+window.bindTableSearch = function(input) {
+    if (input.classList.contains('search-bound')) return;
+    input.classList.add('search-bound');
+    
+    input.addEventListener('input', (e) => {
+        const table = document.querySelector(input.getAttribute('data-table-target'));
+        if (!table) return;
+        
+        const term = e.target.value.toLowerCase().trim();
+        const tbody = table.querySelector('tbody');
+        if (!tbody) return;
+        
+        let noResultRow = tbody.querySelector('.search-no-result');
+        if (noResultRow) noResultRow.remove();
+        
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        let visibleCount = 0;
+        let dataRowCount = 0;
+        
+        rows.forEach(row => {
+            const text = row.innerText.toLowerCase();
+            if (row.classList.contains('search-no-result') || text.includes('loading') || (text.includes('no ') && row.children.length === 1)) {
+                return;
+            }
+            dataRowCount++;
+            if (term === '' || text.includes(term)) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+        
+        if (visibleCount === 0 && dataRowCount > 0 && term !== '') {
+            const cols = table.querySelectorAll('thead th').length || 1;
+            tbody.insertAdjacentHTML('beforeend', `<tr class="search-no-result"><td colspan="${cols}" class="text-center text-danger py-4">No matching results found for "${e.target.value}"</td></tr>`);
+        }
+    });
+};
+
+const searchObserver = new MutationObserver(() => {
+    document.querySelectorAll('.table-search-input').forEach(input => {
+        if(window.bindTableSearch) window.bindTableSearch(input);
+    });
+});
+searchObserver.observe(document.body, { childList: true, subtree: true });
+
 document.addEventListener("DOMContentLoaded", async function() {
     
     // Auth Check

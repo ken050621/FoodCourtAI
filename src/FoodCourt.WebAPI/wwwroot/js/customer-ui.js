@@ -7,7 +7,6 @@ document.addEventListener("DOMContentLoaded", async function() {
     const urlParams = new URLSearchParams(window.location.search);
     const tableParam = urlParams.get('table');
     if (tableParam && tableParam.trim() !== '') {
-        // Limit length to prevent storing huge payloads, max 20 chars for a table number
         if (tableParam.length <= 20) {
             localStorage.setItem('scanned_table', tableParam.trim());
         }
@@ -25,136 +24,212 @@ document.addEventListener("DOMContentLoaded", async function() {
     updateCartBadge();
 
     // ---------------------------------------------------------
-    // PAGE: HOME
+    // UNIFIED PAGE: HOME & MENU
     // ---------------------------------------------------------
-    const vendorList = document.getElementById("vendorList");
-    if (vendorList) {
-        const vendors = await CustomerApi.getVendors();
+    const unifiedMenuContainer = document.getElementById("unifiedMenuContainer");
+    if (unifiedMenuContainer) {
         
-        const renderVendors = (items) => {
-            vendorList.innerHTML = '';
-            if (items.length === 0) {
-                vendorList.innerHTML = '<div class="col-12 text-center text-muted py-4">No vendors found.</div>';
-                return;
-            }
-            items.forEach(v => {
-                vendorList.innerHTML += `
-                    <div class="col-12 col-md-6">
-                        <a href="/customer/menu.html?id=${v.id}" class="text-decoration-none">
-                            <div class="vendor-card p-3 d-flex justify-content-between align-items-center">
-                                <div>
-                                    <h5 class="mb-1 text-dark fw-bold">${v.name}</h5>
-                                    <span class="badge bg-light text-dark border">${v.category}</span>
-                                </div>
-                            </div>
-                        </a>
-                    </div>
-                `;
-            });
-        };
+        let allFoodItems = [];
+        let itemModalInstance = null;
+        let currentSelectedItem = null;
+        let currentSelectedQty = 1;
 
-        const vendorSearchInput = document.getElementById("vendorSearchInput");
-        if (vendorSearchInput) {
-            vendorSearchInput.addEventListener("input", (e) => {
-                const term = e.target.value.toLowerCase();
-                const filtered = vendors.filter(v => v.name.toLowerCase().includes(term) || v.category.toLowerCase().includes(term));
-                renderVendors(filtered);
-            });
-        }
-
-        renderVendors(vendors);
-    }
-
-    // ---------------------------------------------------------
-    // PAGE: MENU
-    // ---------------------------------------------------------
-    const menuList = document.getElementById("menuList");
-    if (menuList) {
-        const urlParams = new URLSearchParams(window.location.search);
-        const vendorId = parseInt(urlParams.get('id')) || 1; 
-        const menu = await CustomerApi.getMenu(vendorId);
-        
-        let currentMenu = menu;
-
-        const renderMenu = (items, container) => {
-            container.innerHTML = '';
-            if (items.length === 0) {
-                container.innerHTML = '<div class="col-12 text-center text-muted py-4">No items found.</div>';
-                return;
-            }
-            items.forEach(item => {
-                const availableClass = item.isAvailable ? '' : 'opacity-50';
-                const btnHtml = item.isAvailable 
-                    ? `<button class="btn btn-app btn-app-outline w-100 btn-add-cart" data-id="${item.id}">
-                           <i class="bi bi-cart-plus"></i> Add
-                       </button>`
-                    : `<button class="btn btn-secondary w-100" disabled>Sold Out</button>`;
-                
-                container.innerHTML += `
-                    <div class="col-12 col-md-6 col-lg-4">
-                        <div class="food-card ${availableClass}">
-                            <img src="${item.img}" class="food-img" alt="${item.name}">
-                            <div class="food-card-body">
-                                <div class="d-flex justify-content-between align-items-start mb-2">
-                                    <div class="food-title">${item.name}</div>
-                                    <div class="food-price">RM${item.price.toFixed(2)}</div>
-                                </div>
-                                <div class="food-desc">${item.description || ''}</div>
-                                <div class="mt-2 text-muted small mb-2"><i class="bi bi-tag"></i> ${item.category || 'Main'}</div>
-                                ${btnHtml}
-                            </div>
-                        </div>
-                    </div>
-                `;
-            });
-        };
-
-        const searchInput = document.getElementById("menuSearchInput");
-        if (searchInput) {
-            searchInput.addEventListener("input", (e) => {
-                const term = e.target.value.toLowerCase();
-                const filtered = menu.filter(item => item.name.toLowerCase().includes(term) || (item.description && item.description.toLowerCase().includes(term)));
-                renderMenu(filtered, menuList);
-            });
-        }
-
-        renderMenu(menu, menuList);
-
-        // Apriori Recommendations
-        const recList = document.getElementById("recommendationList");
-        if (recList) {
-            const cartItems = CustomerApi.getCart();
-            const recs = await CustomerApi.getRecommendations(cartItems, vendorId);
+        // Init modal
+        const modalEl = document.getElementById('itemModal');
+        if (modalEl) {
+            itemModalInstance = new bootstrap.Modal(modalEl);
             
-            if (recs.length > 0) {
-                document.getElementById("recommendationSection").style.display = 'block';
-                renderMenu(recs, recList);
-            }
-        }
-
-        // Attach Add to Cart events
-        document.addEventListener('click', (e) => {
-            const btn = e.target.closest('.btn-add-cart');
-            if (btn) {
-                const id = parseInt(btn.getAttribute('data-id'));
-                const item = menu.find(m => m.id === id);
-                if (item) {
-                    CustomerApi.addToCart(item);
+            document.getElementById('itemModalQtyMinus').addEventListener('click', () => {
+                if (currentSelectedQty > 1) {
+                    currentSelectedQty--;
+                    updateModalDisplay();
+                }
+            });
+            
+            document.getElementById('itemModalQtyPlus').addEventListener('click', () => {
+                currentSelectedQty++;
+                updateModalDisplay();
+            });
+            
+            document.getElementById('btnModalAddToCart').addEventListener('click', () => {
+                if (currentSelectedItem) {
+                    let textNotes = document.getElementById('itemModalNotes').value.trim();
+                    let quickRequests = Array.from(document.querySelectorAll('.quick-request-cb:checked')).map(cb => cb.value);
+                    
+                    let combinedNotes = [];
+                    if (quickRequests.length > 0) combinedNotes.push(...quickRequests);
+                    if (textNotes) combinedNotes.push(textNotes);
+                    
+                    let finalNote = combinedNotes.join(', ');
+                    
+                    // Add item multiple times or handle qty efficiently
+                    let cartItem = { ...currentSelectedItem };
+                    if (finalNote) {
+                        cartItem.name = cartItem.name + ` (${finalNote})`;
+                    }
+                    
+                    // Because cart groups by ID, we might need a unique ID if notes differ. 
+                    // To keep backend happy (needs real menu ID), we let it group, or we fake an ID for local cart.
+                    // But backend API only takes {id, qty}. So notes can't be safely isolated if we change the ID.
+                    // Easiest FYP compromise: Keep the real ID, just append the name for UI. 
+                    // If they order 2 different notes for the same item, it will merge qty. This is acceptable for the constraint.
+                    
+                    for (let i = 0; i < currentSelectedQty; i++) {
+                        CustomerApi.addToCart(cartItem);
+                    }
                     updateCartBadge();
                     
-                    // Button animation
-                    const originalHtml = btn.innerHTML;
-                    btn.innerHTML = '<i class="bi bi-check2"></i> Added';
-                    btn.classList.replace('btn-app-outline', 'btn-app-primary');
+                    const originalHtml = document.getElementById('btnModalAddToCart').innerHTML;
+                    document.getElementById('btnModalAddToCart').innerHTML = '<i class="bi bi-check2"></i> Added';
+                    
                     setTimeout(() => {
-                        btn.innerHTML = originalHtml;
-                        btn.classList.replace('btn-app-primary', 'btn-app-outline');
-                        // Refresh recommendations
-                        location.reload(); 
+                        itemModalInstance.hide();
+                        document.getElementById('btnModalAddToCart').innerHTML = originalHtml;
                     }, 500);
                 }
+            });
+        }
+
+        const updateModalDisplay = () => {
+            document.getElementById('itemModalQty').textContent = currentSelectedQty;
+            const total = (currentSelectedItem.price * currentSelectedQty).toFixed(2);
+            document.getElementById('itemModalTotal').textContent = `RM ${total}`;
+        };
+
+        const openItemModal = (id) => {
+            currentSelectedItem = allFoodItems.find(i => i.id === id);
+            if (!currentSelectedItem) return;
+            
+            currentSelectedQty = 1;
+            document.getElementById('itemModalName').textContent = currentSelectedItem.name;
+            document.getElementById('itemModalDesc').textContent = currentSelectedItem.description || '';
+            document.getElementById('itemModalPrice').textContent = `RM ${currentSelectedItem.price.toFixed(2)}`;
+            document.getElementById('itemModalNotes').value = '';
+            
+            // Clear quick requests
+            document.querySelectorAll('.quick-request-cb').forEach(cb => cb.checked = false);
+            
+            if (currentSelectedItem.img) {
+                document.getElementById('itemModalImage').src = currentSelectedItem.img;
+                document.getElementById('itemModalImageContainer').classList.remove('d-none');
+            } else {
+                document.getElementById('itemModalImageContainer').classList.add('d-none');
             }
-        });
+            
+            updateModalDisplay();
+            itemModalInstance.show();
+        };
+
+        const renderUnifiedMenu = (vendorsData, searchQuery = '') => {
+            unifiedMenuContainer.innerHTML = '';
+            let hasResults = false;
+            
+            const term = searchQuery.toLowerCase();
+
+            vendorsData.forEach(v => {
+                // filter menu items
+                const filteredMenu = v.menu.filter(m => 
+                    m.name.toLowerCase().includes(term) || 
+                    (m.description && m.description.toLowerCase().includes(term)) ||
+                    v.name.toLowerCase().includes(term)
+                );
+                
+                if (filteredMenu.length === 0) return;
+                hasResults = true;
+
+                // Vendor Header
+                unifiedMenuContainer.innerHTML += `
+                    <div class="d-flex align-items-center mb-3 mt-4 pt-3 border-top">
+                        <h4 class="fw-bold mb-0">${v.name}</h4>
+                    </div>
+                `;
+                
+                let menuHtml = '<div class="row g-3">';
+                filteredMenu.forEach(item => {
+                    const availableClass = item.isAvailable ? '' : 'opacity-50';
+                    const onClickAttr = item.isAvailable ? `onclick="window.openItemModal(${item.id})"` : '';
+                    const cursorStyle = item.isAvailable ? 'cursor: pointer;' : 'cursor: not-allowed;';
+                    
+                    menuHtml += `
+                        <div class="col-12 col-md-6 col-lg-4">
+                            <div class="food-card shadow-sm h-100 ${availableClass}" style="${cursorStyle}" ${onClickAttr}>
+                                ${item.img ? `<img src="${item.img}" class="food-img" alt="${item.name}">` : ''}
+                                <div class="food-card-body p-3">
+                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                        <div class="fw-bold text-dark">${item.name}</div>
+                                        <div class="text-accent fw-bold">RM${item.price.toFixed(2)}</div>
+                                    </div>
+                                    <div class="text-muted small">${item.description || ''}</div>
+                                    ${!item.isAvailable ? '<div class="mt-2 badge bg-secondary">Sold Out</div>' : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+                menuHtml += '</div>';
+                unifiedMenuContainer.innerHTML += menuHtml;
+            });
+            
+            if (!hasResults) {
+                unifiedMenuContainer.innerHTML = '<div class="text-center text-muted py-5">No matching food or vendors found.</div>';
+            }
+        };
+
+        // Attach modal opener to window so inline onclick works
+        window.openItemModal = openItemModal;
+
+        // Fetch data
+        const vendors = await CustomerApi.getVendors();
+        let fullData = [];
+        
+        for (let v of vendors) {
+            const menu = await CustomerApi.getMenu(v.id);
+            fullData.push({ ...v, menu: menu });
+            allFoodItems = allFoodItems.concat(menu);
+        }
+        
+        // Setup Search
+        const searchInput = document.getElementById("globalSearchInput");
+        if (searchInput) {
+            searchInput.addEventListener("input", (e) => {
+                renderUnifiedMenu(fullData, e.target.value);
+            });
+        }
+
+        renderUnifiedMenu(fullData);
+
+        // Recommendations
+        const recSection = document.getElementById("recommendationSection");
+        const recList = document.getElementById("recommendationList");
+        if (recSection && recList) {
+            const cartItems = CustomerApi.getCart();
+            // Since unified, we just pass null/0 for vendorId to get global recs if the backend allows it, 
+            // or default to vendor 1. We will try fetching for vendorId = 0 (global).
+            const recs = await CustomerApi.getRecommendations(cartItems, 0) || [];
+            if (recs.length > 0) {
+                recSection.style.display = 'block';
+                let recHtml = '';
+                recs.forEach(item => {
+                    // Make sure it's cached in allFoodItems so modal works
+                    if (!allFoodItems.find(i => i.id === item.id)) {
+                        allFoodItems.push(item);
+                    }
+                    const onClickAttr = item.isAvailable ? `onclick="window.openItemModal(${item.id})"` : '';
+                    recHtml += `
+                        <div class="col-12 col-md-6">
+                            <div class="border rounded p-2 d-flex justify-content-between align-items-center shadow-sm" style="cursor: pointer;" ${onClickAttr}>
+                                <div>
+                                    <div class="fw-bold small">${item.name}</div>
+                                    <div class="text-accent small">RM${item.price.toFixed(2)}</div>
+                                </div>
+                                <i class="bi bi-plus-circle text-primary"></i>
+                            </div>
+                        </div>
+                    `;
+                });
+                recList.innerHTML = recHtml;
+            }
+        }
     }
 
     // ---------------------------------------------------------
@@ -259,7 +334,7 @@ document.addEventListener("DOMContentLoaded", async function() {
         const updateTracker = async () => {
             const order = await CustomerApi.pollOrderStatus();
             if (!order) {
-                trackingInfo.innerHTML = '<div class="alert alert-warning">No active order found.</div>';
+                trackingInfo.innerHTML = '<div class="text-center py-5 text-muted"><i class="bi bi-receipt fs-1 mb-3 d-block"></i><h4>No active order</h4><p>Place an order to start tracking.</p></div>';
                 return;
             }
 
@@ -319,11 +394,23 @@ document.addEventListener("DOMContentLoaded", async function() {
                 ${vendorsHtml}
 
                 <hr>
-                <div class="d-flex justify-content-between fw-bold mt-3 fs-5">
+                <div class="d-flex justify-content-between fw-bold mt-3 fs-5 mb-4">
                     <span>Total</span>
                     <span class="text-accent">RM ${order.total.toFixed(2)}</span>
                 </div>
+                
+                <div class="text-center mt-4">
+                    <button id="btnDismissOrder" class="btn btn-outline-secondary btn-sm">Start New Order / Clear</button>
+                </div>
             `;
+            
+            const btnDismiss = document.getElementById('btnDismissOrder');
+            if (btnDismiss) {
+                btnDismiss.addEventListener('click', () => {
+                    localStorage.removeItem("mock_active_order_id");
+                    updateTracker();
+                });
+            }
         };
 
         updateTracker();

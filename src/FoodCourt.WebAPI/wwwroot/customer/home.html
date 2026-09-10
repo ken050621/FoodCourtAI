@@ -15,14 +15,22 @@
         <h1 class="app-header-title"><i class="bi bi-shop text-accent me-2"></i>FoodCourt</h1>
     </div>
 
-    <div class="container-fluid mt-3">
-        <div class="mb-4">
-            <input type="text" id="vendorSearchInput" class="form-control form-control-lg bg-white border-light shadow-sm" placeholder="Search food or vendors...">
+    <div class="container-fluid mt-3 pb-5 mb-5">
+        
+        <!-- AI Recommendations Block -->
+        <div id="recommendationSection" style="display:none;" class="mb-4">
+            <div class="recommendation-section">
+                <div class="recommendation-title"><i class="bi bi-stars text-warning me-1"></i> Frequently Ordered Together</div>
+                <div class="row g-2" id="recommendationList"></div>
+            </div>
         </div>
 
-        <h6 class="fw-bold text-muted text-uppercase mb-3">Available Vendors</h6>
-        <div class="row g-3" id="vendorList">
-            <div class="text-center text-muted py-5">Loading vendors...</div>
+        <div class="mb-4">
+            <input type="text" id="globalSearchInput" class="form-control form-control-lg bg-white border-light shadow-sm" placeholder="Search food or vendors...">
+        </div>
+
+        <div id="unifiedMenuContainer">
+            <div class="text-center text-muted py-5">Loading food court menu...</div>
         </div>
     </div>
 
@@ -36,9 +44,67 @@
         </a>
     </div>
 
+    <!-- Food Item Modal -->
+    <div class="modal fade" id="itemModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom-0 pb-0">
+                    <h5 class="modal-title fw-bold" id="itemModalName">Item Name</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="itemModalImageContainer" class="mb-3 text-center d-none">
+                        <img id="itemModalImage" src="" alt="Food Image" class="img-fluid rounded shadow-sm" style="max-height: 200px; object-fit: cover; width: 100%;">
+                    </div>
+                    <p class="text-muted small" id="itemModalDesc"></p>
+                    <h5 class="fw-bold text-accent mb-3" id="itemModalPrice">RM 0.00</h5>
+                    
+                    <div class="mb-3">
+                        <label class="form-label text-muted small fw-bold">Quick Requests</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_noice" value="No Ice">
+                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_noice">No Ice</label>
+                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_lessice" value="Less Ice">
+                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_lessice">Less Ice</label>
+                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_nospicy" value="No Spicy">
+                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_nospicy">No Spicy</label>
+                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_lessspicy" value="Less Spicy">
+                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_lessspicy">Less Spicy</label>
+                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_noonion" value="No Onion">
+                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_noonion">No Onion</label>
+                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_noveg" value="No Vegetables">
+                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_noveg">No Vegetables</label>
+                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_extrasauce" value="Extra Sauce">
+                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_extrasauce">Extra Sauce</label>
+                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_extrachili" value="Extra Chili">
+                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_extrachili">Extra Chili</label>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-muted small fw-bold">Other Special Request / Notes</label>
+                        <textarea class="form-control" id="itemModalNotes" rows="2" placeholder="E.g. Separate soup"></textarea>
+                        <div class="form-text small">Notes are appended to the item name in your cart.</div>
+                    </div>
+
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <span class="fw-bold text-muted small">Quantity</span>
+                        <div class="qty-controls">
+                            <button class="qty-btn btn-minus" id="itemModalQtyMinus">-</button>
+                            <span class="fw-bold px-3" id="itemModalQty">1</span>
+                            <button class="qty-btn btn-plus" id="itemModalQtyPlus">+</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0">
+                    <button type="button" class="btn btn-app btn-app-primary w-100 py-3 shadow-sm text-uppercase fw-bold" id="btnModalAddToCart">Add to Cart - <span id="itemModalTotal">RM 0.00</span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/js/customer-api.js"></script>
     <script src="/js/customer-ui.js"></script>
 </body>
 </html>
-

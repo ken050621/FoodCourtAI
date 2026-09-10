@@ -28,7 +28,7 @@ namespace FoodCourt.WebAPI.Controllers
             start = start.Date.ToUniversalTime();
 
             var rawData = await _context.Orders
-                .Where(o => o.PaymentStatus == "Paid" && o.CreatedAt >= start && o.CreatedAt <= end)
+                .Where(o => (o.PaymentStatus == "Paid" || o.PaymentMethod == "cash") && o.CreatedAt >= start && o.CreatedAt <= end)
                 .GroupBy(o => o.CreatedAt.Date)
                 .Select(g => new
                 {
@@ -62,7 +62,7 @@ namespace FoodCourt.WebAPI.Controllers
             start = start.Date.ToUniversalTime();
 
             var rawData = await _context.Orders
-                .Where(o => o.PaymentStatus == "Paid" && o.CreatedAt >= start && o.CreatedAt <= end)
+                .Where(o => (o.PaymentStatus == "Paid" || o.PaymentMethod == "cash") && o.CreatedAt >= start && o.CreatedAt <= end)
                 .GroupBy(o => new { o.CreatedAt.Year, o.CreatedAt.Month })
                 .Select(g => new
                 {
@@ -97,7 +97,7 @@ namespace FoodCourt.WebAPI.Controllers
 
             var vendorData = await _context.VendorOrders
                 .Include(vo => vo.Vendor)
-                .Where(vo => vo.Order!.PaymentStatus == "Paid" && vo.Order.CreatedAt >= start && vo.Order.CreatedAt <= end)
+                .Where(vo => (vo.Order!.PaymentStatus == "Paid" || vo.Order.PaymentMethod == "cash") && vo.Order.CreatedAt >= start && vo.Order.CreatedAt <= end)
                 .GroupBy(vo => new { vo.VendorId, vo.Vendor!.VendorName })
                 .Select(g => new
                 {

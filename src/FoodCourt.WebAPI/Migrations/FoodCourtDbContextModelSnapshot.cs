@@ -212,6 +212,9 @@ namespace FoodCourt.WebAPI.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("TableId"));
 
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("QRCodeImage")
                         .HasColumnType("text");
 

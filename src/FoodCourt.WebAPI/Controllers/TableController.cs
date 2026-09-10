@@ -26,7 +26,8 @@ namespace FoodCourt.WebAPI.Controllers
                 .Select(t => new {
                     id = t.TableId,
                     tableNumber = t.TableNumber,
-                    qrCodeImage = t.QRCodeImage
+                    qrCodeImage = t.QRCodeImage,
+                    isActive = t.IsActive
                 })
                 .OrderBy(t => t.tableNumber)
                 .ToListAsync();
@@ -38,9 +39,8 @@ namespace FoodCourt.WebAPI.Controllers
         public async Task<IActionResult> GenerateQrCode(string tableNumber)
         {
             if (string.IsNullOrWhiteSpace(tableNumber))
-                return BadRequest("Table number is required.");
+                return BadRequest(new { message = "Table number is required." });
 
-            // 1. Ensure Table exists in database
             var table = await _context.Tables.FirstOrDefaultAsync(t => t.TableNumber == tableNumber);
             if (table == null)
             {
@@ -48,11 +48,9 @@ namespace FoodCourt.WebAPI.Controllers
                 _context.Tables.Add(table);
             }
 
-            // 2. Generate dynamic URL based on current host
             string baseUrl = $"{Request.Scheme}://{Request.Host}";
             string qrUrl = $"{baseUrl}/customer/home.html?table={Uri.EscapeDataString(tableNumber)}";
 
-            // 3. Generate QR Code using QRCoder
             using (var qrGenerator = new QRCodeGenerator())
             {
                 var qrCodeData = qrGenerator.CreateQrCode(qrUrl, QRCodeGenerator.ECCLevel.Q);
@@ -73,5 +71,63 @@ namespace FoodCourt.WebAPI.Controllers
                 }
             }
         }
+
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{id}")]
+        public async Task<IActionResult> UpdateTable(int id, [FromBody] UpdateTableDto request)
+        {
+            if (string.IsNullOrWhiteSpace(request.TableNumber))
+                return BadRequest(new { message = "Table number is required." });
+
+            var table = await _context.Tables.FirstOrDefaultAsync(t => t.TableId == id);
+            if (table == null) return NotFound();
+
+            // If table number changed, need to regenerate QR
+            bool numberChanged = table.TableNumber != request.TableNumber;
+            table.TableNumber = request.TableNumber;
+            table.IsActive = request.IsActive;
+
+            if (numberChanged)
+            {
+                string baseUrl = $"{Request.Scheme}://{Request.Host}";
+                string qrUrl = $"{baseUrl}/customer/home.html?table={Uri.EscapeDataString(request.TableNumber)}";
+                using (var qrGenerator = new QRCodeGenerator())
+                {
+                    var qrCodeData = qrGenerator.CreateQrCode(qrUrl, QRCodeGenerator.ECCLevel.Q);
+                    using (var qrCode = new PngByteQRCode(qrCodeData))
+                    {
+                        byte[] qrCodeImageBytes = qrCode.GetGraphic(20);
+                        table.QRCodeImage = $"data:image/png;base64,{Convert.ToBase64String(qrCodeImageBytes)}";
+                    }
+                }
+            }
+
+            await _context.SaveChangesAsync();
+            return Ok(new { success = true });
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteTable(int id)
+        {
+            var table = await _context.Tables.FirstOrDefaultAsync(t => t.TableId == id);
+            if (table == null) return NotFound();
+
+            var hasOrders = await _context.Orders.AnyAsync(o => o.TableId == id);
+            if (hasOrders)
+            {
+                return BadRequest(new { message = "Cannot delete a table with existing orders. Disable the table instead." });
+            }
+
+            _context.Tables.Remove(table);
+            await _context.SaveChangesAsync();
+            return Ok(new { success = true });
+        }
+    }
+
+    public class UpdateTableDto
+    {
+        public string TableNumber { get; set; } = string.Empty;
+        public bool IsActive { get; set; }
     }
 }
