@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang='en'>
+<head>
+    <meta charset='UTF-8'>
+    <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+    <title>Access Denied - FoodCourt</title>
+    <link href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css' rel='stylesheet'>
+    <link rel='stylesheet' href='https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css'>
+    <link rel='icon' href='/favicon.svg' type='image/svg+xml'>
+    <style>
+        body { background-color: #f8f9fa; display: flex; align-items: center; justify-content: center; height: 100vh; }
+        .denied-box { max-width: 500px; padding: 40px; background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); text-align: center; visibility: hidden; }
+        .denied-icon { font-size: 60px; color: #dc3545; margin-bottom: 20px; }
+        .btn-pos-primary { background-color: #1e293b; color: white; border: none; }
+        .btn-pos-primary:hover { background-color: #334155; color: white; }
+    </style>
+</head>
+<body>
+    <div class='denied-box' id='deniedBox'>
+        <i class='bi bi-shield-lock-fill denied-icon'></i>
+        <h2 class='fw-bold mb-3'>ACCESS DENIED</h2>
+        <p class='text-muted mb-4' id='deniedMessage'></p>
+        <div id='actionButtons'>
+            <a href='/admin/dashboard.html' class='btn btn-pos-primary w-100 mb-2 d-none' id='btnAdmin'>Return to Admin Dashboard</a>
+            <a href='/vendor/dashboard.html' class='btn btn-pos-primary w-100 mb-2 d-none' id='btnVendor'>Return to Vendor Dashboard</a>
+            <a href='/' class='btn btn-outline-secondary w-100 mt-2 d-none' id='btnHome'>Go to Home</a>
+        </div>
+    </div>
+
+    <script>
+        (async () => {
+            try {
+                const res = await fetch('/api/auth/me');
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.role === 'Admin') {
+                        document.getElementById('deniedMessage').textContent = 'You do not have permission to access the Vendor Portal. Please return to the Admin Dashboard.';
+                        document.getElementById('btnAdmin').classList.remove('d-none');
+                    } else if (data.role === 'Vendor') {
+                        document.getElementById('deniedMessage').textContent = 'You do not have permission to access the Admin Portal. Please return to the Vendor Dashboard.';
+                        document.getElementById('btnVendor').classList.remove('d-none');
+                    } else {
+                        document.getElementById('deniedMessage').textContent = 'You do not have permission to access this page.';
+                        document.getElementById('btnHome').classList.remove('d-none');
+                    }
+                } else {
+                    // Not authenticated
+                    document.getElementById('deniedMessage').textContent = 'You are not logged in. Please log in to continue.';
+                    document.getElementById('btnHome').classList.remove('d-none');
+                }
+            } catch (err) {
+                document.getElementById('deniedMessage').textContent = 'You do not have permission to access this page.';
+                document.getElementById('btnHome').classList.remove('d-none');
+            }
+            // Only reveal the box after all values are set — zero flash
+            document.getElementById('deniedBox').style.visibility = 'visible';
+        })();
+    </script>
+</body>
+</html>

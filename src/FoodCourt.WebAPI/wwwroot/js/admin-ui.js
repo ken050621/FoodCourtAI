@@ -192,12 +192,15 @@ const AdminApi = {
         if (res.ok) {
             const data = await res.json();
             if (data.role !== 'Admin') {
-                this.logout();
+                // Authenticated but wrong role (e.g. Vendor) → access denied
+                window.location.href = '/access-denied.html';
                 return null;
             }
             return data;
         } else {
+            // Not authenticated → go to login
             this.logout();
+            window.location.href = "/admin/login.html";
             return null;
         }
     },

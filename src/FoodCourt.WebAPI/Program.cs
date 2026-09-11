@@ -53,12 +53,47 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value?.ToLower();
+    if (path != null && !path.Contains("access-denied.html"))
+    {
+        if (path.StartsWith("/admin") && !path.Contains("login.html"))
+        {
+            if (!context.User.Identity!.IsAuthenticated)
+            {
+                context.Response.Redirect("/admin/login.html");
+                return;
+            }
+            if (!context.User.IsInRole("Admin"))
+            {
+                context.Response.Redirect("/access-denied.html");
+                return;
+            }
+        }
+        else if (path.StartsWith("/vendor") && !path.Contains("login.html"))
+        {
+            if (!context.User.Identity!.IsAuthenticated)
+            {
+                context.Response.Redirect("/vendor/login.html");
+                return;
+            }
+            if (!context.User.IsInRole("Vendor"))
+            {
+                context.Response.Redirect("/access-denied.html");
+                return;
+            }
+        }
+    }
+    await next();
+});
+
 // Enable serving static files (HTML, CSS, JS) from wwwroot
 app.UseDefaultFiles();
 app.UseStaticFiles();
-
-app.UseAuthentication();
-app.UseAuthorization();
 
 app.MapControllers();
 

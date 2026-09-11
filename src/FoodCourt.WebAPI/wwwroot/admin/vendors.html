@@ -90,7 +90,7 @@
                     <h5 class="modal-title fw-bold" id="vendorModalTitle">Add New Vendor</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <form id="vendorForm">
+                <form id="vendorForm" onsubmit="event.preventDefault();">
                     <div class="modal-body">
                         <div id="vendorValidationAlert" class="alert alert-danger d-none small"></div>
                         <input type="hidden" id="vendorId">

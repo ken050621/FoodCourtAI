@@ -13,15 +13,27 @@ const VendorApi = {
             const err = await resp.json();
             throw new Error(err.message || 'Login failed');
         }
+        const data = await resp.json();
+        if (data.role !== 'Vendor') {
+            await this.logout();
+            throw new Error('Unauthorized role. Vendors only.');
+        }
+        return data;
     },
     async logout() {
         await fetch('/api/auth/logout', { method: 'POST' });
     },
     async requireAuth() {
-        // Ping a protected endpoint to ensure auth; redirect if unauthorized
-        const resp = await fetch('/api/vendor/menu', { method: 'GET' });
-        if (resp.status === 401) {
+        const resp = await fetch('/api/auth/me', { method: 'GET' });
+        if (!resp.ok) {
+            // Not authenticated at all → go to login
             window.location.href = '/vendor/login.html';
+            return;
+        }
+        const data = await resp.json();
+        if (data.role !== 'Vendor') {
+            // Authenticated but wrong role (e.g. Admin) → access denied
+            window.location.href = '/access-denied.html';
         }
     },
     async getDashboardStats() {
