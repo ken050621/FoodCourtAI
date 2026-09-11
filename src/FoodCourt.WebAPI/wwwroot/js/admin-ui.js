@@ -164,14 +164,6 @@ const AdminApi = {
             throw new Error(err.message || 'Invalid credentials');
         }
         const data = await res.json();
-        
-        // Strict client-side check. 
-        // Backend also enforces via [Authorize(Roles = "Admin")] on future endpoints.
-        if (data.role !== 'Admin') {
-            await this.logout();
-            throw new Error('Access denied. Administrator privileges required.');
-        }
-        
         localStorage.setItem("admin_token", "logged_in");
         return data;
     },
@@ -344,11 +336,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             errBox.classList.add("d-none");
 
             try {
-                await AdminApi.login(
+                const data = await AdminApi.login(
                     document.getElementById("username").value,
                     document.getElementById("password").value
                 );
-                window.location.href = "/admin/dashboard.html";
+                if (data.role === 'Admin') {
+                    window.location.href = "/admin/dashboard.html";
+                } else {
+                    window.location.href = "/access-denied.html";
+                }
             } catch (err) {
                 errBox.textContent = err.message;
                 errBox.classList.remove("d-none");

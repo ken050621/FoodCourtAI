@@ -8,6 +8,27 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="/css/vendor.css">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <!-- Auth guard: hide page until cookie auth state is resolved — prevents any login-page flash -->
+    <style>html { visibility: hidden; }</style>
+    <script>
+        (async () => {
+            try {
+                const res = await fetch('/api/auth/me');
+                if (res.ok) {
+                    const data = await res.json();
+                    // Already authenticated — redirect before page becomes visible
+                    if (data.role === 'Vendor') {
+                        window.location.replace('/vendor/dashboard.html');
+                    } else {
+                        window.location.replace('/access-denied.html');
+                    }
+                    return; // Keep page hidden during redirect
+                }
+            } catch (e) { /* network error — fall through and show login */ }
+            // Not authenticated: show the login page
+            document.documentElement.style.visibility = 'visible';
+        })();
+    </script>
 </head>
 <body class="login-page">
 

@@ -50,9 +50,9 @@ searchObserver.observe(document.body, { childList: true, subtree: true });
 
 document.addEventListener("DOMContentLoaded", async function() {
     
-    // Auth Check
+    // Auth Check — await so the page stays hidden (visibility:hidden in CSS) until auth resolves
     if (!window.location.pathname.includes("login.html")) {
-        VendorApi.requireAuth();
+        await VendorApi.requireAuth();
         
         // Vendor Name Population
         const stats = await VendorApi.getDashboardStats();
@@ -85,8 +85,12 @@ document.addEventListener("DOMContentLoaded", async function() {
             try {
                 const username = document.getElementById("username").value;
                 const password = document.getElementById("password").value;
-                await VendorApi.login(username, password);
-                window.location.href = "/vendor/dashboard.html";
+                const data = await VendorApi.login(username, password);
+                if (data.role === 'Vendor') {
+                    window.location.href = "/vendor/dashboard.html";
+                } else {
+                    window.location.href = "/access-denied.html";
+                }
             } catch (err) {
                 errorDiv.textContent = err.message;
                 errorDiv.classList.remove("d-none");
@@ -234,6 +238,9 @@ document.addEventListener("DOMContentLoaded", async function() {
         if (categorySelect) categorySelect.addEventListener('change', filterMenu);
 
         await loadMenu();
+        // Reveal the page now that data is loaded — html was hidden to prevent empty-table flash
+        document.documentElement.style.visibility = 'visible';
+
 
         // Setup modal reset on open for Add
         const addBtn = document.querySelector('[data-bs-target="#addItemModal"]');
@@ -350,5 +357,10 @@ document.addEventListener("DOMContentLoaded", async function() {
         };
 
         await loadOrders();
+        // Reveal the page after first load
+        document.documentElement.style.visibility = 'visible';
+
+        // Poll every 10 seconds so new customer orders appear without manual refresh
+        setInterval(loadOrders, 10000);
     }
 });

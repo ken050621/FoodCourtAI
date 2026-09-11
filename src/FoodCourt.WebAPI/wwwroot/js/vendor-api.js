@@ -14,10 +14,6 @@ const VendorApi = {
             throw new Error(err.message || 'Login failed');
         }
         const data = await resp.json();
-        if (data.role !== 'Vendor') {
-            await this.logout();
-            throw new Error('Unauthorized role. Vendors only.');
-        }
         return data;
     },
     async logout() {
@@ -102,13 +98,13 @@ const VendorApi = {
         const resp = await fetch('/api/vendor/orders');
         if (!resp.ok) throw new Error('Failed to fetch orders');
         const orders = await resp.json();
-        // Map to UI-friendly shape
+        // Map to UI-friendly shape using real server values
         return orders.map(o => ({
             id: o.id,
             status: o.status,
-            time: new Date(o.created).toLocaleString(),
-            ref: o.id, // placeholder reference
-            total: 0, // placeholder, can be computed server-side
+            time: new Date(o.created).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            ref: o.tableRef || `#${o.id}`,
+            total: o.total || 0,
             items: o.items
         }));
     },

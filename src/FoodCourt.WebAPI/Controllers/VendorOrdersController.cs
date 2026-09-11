@@ -37,6 +37,7 @@ namespace FoodCourt.WebAPI.Controllers
             var orders = await _context.VendorOrders
                 .Where(o => o.VendorId == vendorId)
                 .Include(o => o.Order)
+                    .ThenInclude(o => o!.Table)
                 .Include(o => o.OrderItems)
                     .ThenInclude(oi => oi.MenuItem)
                 .Select(o => new
@@ -44,7 +45,14 @@ namespace FoodCourt.WebAPI.Controllers
                     id = o.VendorOrderId,
                     status = o.Status,
                     created = o.Order!.CreatedAt,
-                    items = o.OrderItems.Select(oi => new { name = oi.MenuItem!.Name, qty = oi.Quantity })
+                    total = o.VendorTotal,
+                    tableRef = o.Order.Table != null ? "Table " + o.Order.Table.TableNumber : "Table ?",
+                    items = o.OrderItems.Select(oi => new
+                    {
+                        name = oi.MenuItem!.Name,
+                        qty = oi.Quantity,
+                        price = oi.UnitPrice
+                    })
                 })
                 .ToListAsync();
             return Ok(orders);
