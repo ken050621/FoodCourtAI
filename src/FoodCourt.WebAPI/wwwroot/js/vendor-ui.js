@@ -1,5 +1,156 @@
 // vendor-ui.js
 
+
+// --- Generic Table Sorting Module ---
+window.makeTableSortable = function(table) {
+    if (!table) return;
+    const headers = table.querySelectorAll('thead th');
+    headers.forEach((th, index) => {
+        if (th.classList.contains('sort-bound')) return;
+        
+        const txt = th.innerText.trim().toLowerCase();
+        if (th.classList.contains('no-sort') || txt === 'actions' || txt === '' || txt === 'qr code') {
+            th.classList.add('sort-bound'); 
+            return;
+        }
+        
+        th.classList.add('sort-bound');
+        th.style.cursor = 'pointer';
+        th.title = 'Click to sort';
+        
+        const textSpan = document.createElement('span');
+        textSpan.innerHTML = th.innerHTML;
+        th.innerHTML = '';
+        th.appendChild(textSpan);
+        
+        const indicator = document.createElement('span');
+        indicator.className = 'ms-1 sort-indicator text-muted';
+        th.appendChild(indicator);
+        
+        th.addEventListener('click', () => {
+            const tbody = table.querySelector('tbody');
+            if(!tbody) return;
+            
+            headers.forEach(h => {
+                if(h !== th) {
+                    h.dataset.sortDir = '';
+                    const ind = h.querySelector('.sort-indicator');
+                    if(ind) ind.textContent = '';
+                }
+            });
+            
+            const isAsc = th.dataset.sortDir !== 'asc';
+            th.dataset.sortDir = isAsc ? 'asc' : 'desc';
+            indicator.textContent = isAsc ? '↑' : '↓';
+            
+            const rows = Array.from(tbody.querySelectorAll('tr:not(.search-no-result)'));
+            if(rows.length <= 1) {
+                const inner = rows[0] ? rows[0].innerText : '';
+                if(inner.includes('No ') || inner.includes('Loading') || inner.includes('Generate') || inner.includes('Error')) return;
+            }
+            
+            rows.sort((a, b) => {
+                const cellA = a.querySelectorAll('td, th')[index];
+                const cellB = b.querySelectorAll('td, th')[index];
+                if (!cellA || !cellB) return 0;
+                
+                let valA = cellA.innerText.trim();
+                let valB = cellB.innerText.trim();
+                
+                if(valA.startsWith('RM')) valA = valA.replace('RM', '').trim();
+                if(valB.startsWith('RM')) valB = valB.replace('RM', '').trim();
+                if(valA.startsWith('#')) valA = valA.replace('#', '').trim();
+                if(valB.startsWith('#')) valB = valB.replace('#', '').trim();
+                
+                let cmp = 0;
+                const nA = Number(valA);
+                const nB = Number(valB);
+                
+                if (!isNaN(nA) && !isNaN(nB) && valA !== '' && valB !== '') {
+                    cmp = nA - nB;
+                } else {
+                    const dA = Date.parse(valA);
+                    const dB = Date.parse(valB);
+                    if (!isNaN(dA) && !isNaN(dB) && isNaN(valA) && valA.length > 5) {
+                        cmp = dA - dB;
+                    } else {
+                        cmp = valA.localeCompare(valB);
+                    }
+                }
+                return isAsc ? cmp : -cmp;
+            });
+            
+            rows.forEach(r => tbody.appendChild(r));
+        });
+    });
+};
+
+const tableObserver = new MutationObserver(() => {
+    document.querySelectorAll('.table').forEach(table => {
+        if(window.makeTableSortable) window.makeTableSortable(table);
+    });
+});
+tableObserver.observe(document.body, { childList: true, subtree: true });
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll('.table').forEach(table => window.makeTableSortable(table));
+});
+// ------------------------------------
+
+// --- Generic Table Search Module ---
+window.bindTableSearch = function(input) {
+    if (input.classList.contains('search-bound')) return;
+    input.classList.add('search-bound');
+    
+    input.addEventListener('input', (e) => {
+        const table = document.querySelector(input.getAttribute('data-table-target'));
+        if (!table) return;
+        
+        const term = e.target.value.toLowerCase().trim();
+        const tbody = table.querySelector('tbody');
+        if (!tbody) return;
+        
+        let noResultRow = tbody.querySelector('.search-no-result');
+        if (noResultRow) noResultRow.remove();
+        
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        let visibleCount = 0;
+        let dataRowCount = 0;
+        
+        rows.forEach(row => {
+            const text = row.innerText.toLowerCase();
+            // Skip placeholders
+            if (row.classList.contains('search-no-result') || text.includes('loading') || (text.includes('no ') && row.children.length === 1)) {
+                return;
+            }
+            dataRowCount++;
+            if (term === '' || text.includes(term)) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+        
+        if (visibleCount === 0 && dataRowCount > 0 && term !== '') {
+            const cols = table.querySelectorAll('thead th').length || 1;
+            tbody.insertAdjacentHTML('beforeend', `<tr class="search-no-result"><td colspan="${cols}" class="text-center text-danger py-4">No matching results found for "${e.target.value}"</td></tr>`);
+        }
+    });
+};
+
+const searchObserver = new MutationObserver(() => {
+    document.querySelectorAll('.table-search-input').forEach(input => {
+        if(window.bindTableSearch) window.bindTableSearch(input);
+    });
+});
+searchObserver.observe(document.body, { childList: true, subtree: true });
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll('.table-search-input').forEach(input => window.bindTableSearch(input));
+});
+// ------------------------------------
+
 // --- Generic Table Search Module ---
 window.bindTableSearch = function(input) {
     if (input.classList.contains('search-bound')) return;
