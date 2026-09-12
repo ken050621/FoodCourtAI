@@ -175,10 +175,6 @@ const AdminApi = {
     },
 
     checkAuth: async function() {
-        if (!localStorage.getItem("admin_token")) {
-            window.location.href = "/admin/login.html";
-            return null;
-        }
         
         const res = await fetch('/api/auth/me');
         if (res.ok) {

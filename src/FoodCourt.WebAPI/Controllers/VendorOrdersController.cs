@@ -46,7 +46,7 @@ namespace FoodCourt.WebAPI.Controllers
                     status = o.Status,
                     created = o.Order!.CreatedAt,
                     total = o.VendorTotal,
-                    tableRef = o.Order.Table != null ? "Table " + o.Order.Table.TableNumber : "Table ?",
+                    tableRef = o.Order.Table != null ? o.Order.Table.TableNumber : "?",
                     items = o.OrderItems.Select(oi => new
                     {
                         name = oi.MenuItem!.Name,

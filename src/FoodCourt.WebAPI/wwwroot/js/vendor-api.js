@@ -24,13 +24,15 @@ const VendorApi = {
         if (!resp.ok) {
             // Not authenticated at all → go to login
             window.location.href = '/vendor/login.html';
-            return;
+            return null;
         }
         const data = await resp.json();
         if (data.role !== 'Vendor') {
             // Authenticated but wrong role (e.g. Admin) → access denied
             window.location.href = '/access-denied.html';
+            return null;
         }
+        return data;
     },
     async getDashboardStats() {
         // Simple stats: total orders, counts by status, today revenue, vendor name

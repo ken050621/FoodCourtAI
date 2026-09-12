@@ -52,11 +52,13 @@ document.addEventListener("DOMContentLoaded", async function() {
     
     // Auth Check — await so the page stays hidden (visibility:hidden in CSS) until auth resolves
     if (!window.location.pathname.includes("login.html")) {
-        await VendorApi.requireAuth();
+        const me = await VendorApi.requireAuth();
         
-        // Vendor Name Population
-        const stats = await VendorApi.getDashboardStats();
-        document.querySelectorAll(".vendor-name-display").forEach(el => el.textContent = stats.vendorName);
+        // Vendor Name Population — use /api/auth/me data returned by requireAuth
+        // (avoids calling getDashboardStats on every page just to get the vendor name)
+        if (me && me.vendorName) {
+            document.querySelectorAll(".vendor-name-display").forEach(el => el.textContent = me.vendorName);
+        }
     }
 
     // Logout Handling
@@ -104,37 +106,52 @@ document.addEventListener("DOMContentLoaded", async function() {
     // PAGE: DASHBOARD
     // ---------------------------------------------------------
     if (document.getElementById("dashboardStats")) {
-        const stats = await VendorApi.getDashboardStats();
-        
-        document.getElementById("statTotalOrders").textContent = stats.totalOrders;
-        document.getElementById("statPending").textContent = stats.pendingCount;
-        document.getElementById("statPreparing").textContent = stats.preparingCount;
-        document.getElementById("statReady").textContent = stats.readyCount;
-        document.getElementById("statRevenue").textContent = "RM " + stats.todayRevenue.toFixed(2);
+        const recentOrdersBody = document.getElementById("recentOrdersBody");
+
+        try {
+            const stats = await VendorApi.getDashboardStats();
+            document.getElementById("statTotalOrders").textContent = stats.totalOrders;
+            document.getElementById("statPending").textContent = stats.pendingCount;
+            document.getElementById("statPreparing").textContent = stats.preparingCount;
+            document.getElementById("statReady").textContent = stats.readyCount;
+            document.getElementById("statRevenue").textContent = "RM " + stats.todayRevenue.toFixed(2);
+        } catch (e) {
+            // Stats failed — show dashes but don't block the orders table
+            ["statTotalOrders","statPending","statPreparing","statReady"].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = "--";
+            });
+            const rev = document.getElementById("statRevenue");
+            if (rev) rev.textContent = "RM --";
+        }
 
         // Load recent orders table
-        const recentOrdersBody = document.getElementById("recentOrdersBody");
         if (recentOrdersBody) {
-            const orders = await VendorApi.getOrders();
-            if (orders.length === 0) {
-                recentOrdersBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No recent orders.</td></tr>';
-            } else {
-                orders.slice(0, 5).forEach(order => {
-                    let badgeClass = 'bg-secondary';
-                    if (order.status === 'Pending') badgeClass = 'bg-warning text-dark';
-                    else if (order.status === 'Preparing') badgeClass = 'bg-info text-dark';
-                    else if (order.status === 'Ready') badgeClass = 'bg-success';
+            try {
+                const orders = await VendorApi.getOrders();
+                if (orders.length === 0) {
+                    recentOrdersBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">No recent orders.</td></tr>';
+                } else {
+                    recentOrdersBody.innerHTML = '';
+                    orders.slice(0, 5).forEach(order => {
+                        let badgeClass = 'bg-secondary';
+                        if (order.status === 'Pending') badgeClass = 'bg-warning text-dark';
+                        else if (order.status === 'Preparing') badgeClass = 'bg-info text-dark';
+                        else if (order.status === 'Ready') badgeClass = 'bg-success';
 
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td class="fw-bold">#${order.id}</td>
-                        <td>${order.time}</td>
-                        <td>${order.ref}</td>
-                        <td>RM ${order.total.toFixed(2)}</td>
-                        <td><span class="badge ${badgeClass}">${order.status}</span></td>
-                    `;
-                    recentOrdersBody.appendChild(tr);
-                });
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td class="fw-bold">#${order.id}</td>
+                            <td>${order.time}</td>
+                            <td>${order.ref}</td>
+                            <td>RM ${(order.total ?? 0).toFixed(2)}</td>
+                            <td><span class="badge ${badgeClass}">${order.status}</span></td>
+                        `;
+                        recentOrdersBody.appendChild(tr);
+                    });
+                }
+            } catch (e) {
+                recentOrdersBody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Failed to load orders. Please refresh.</td></tr>';
             }
         }
     }

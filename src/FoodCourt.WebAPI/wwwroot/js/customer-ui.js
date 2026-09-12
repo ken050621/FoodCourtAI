@@ -311,17 +311,30 @@ document.addEventListener("DOMContentLoaded", async function() {
             }
 
             const btn = document.getElementById("btnPlaceOrder");
+            const errBox = document.getElementById("checkoutError");
             btn.disabled = true;
             btn.textContent = "Processing...";
+            if (errBox) errBox.classList.add("d-none");
             
             const tableNo = document.getElementById("tableNo").value;
             const method = document.getElementById("paymentMethod").value;
             
-            const result = await CustomerApi.placeOrder(tableNo, method);
-            if (result.paymentUrl) {
-                window.location.href = result.paymentUrl;
-            } else {
-                window.location.href = "/customer/confirmation.html";
+            try {
+                const result = await CustomerApi.placeOrder(tableNo, method);
+                if (result.paymentUrl) {
+                    window.location.href = result.paymentUrl;
+                } else {
+                    window.location.href = "/customer/confirmation.html";
+                }
+            } catch (err) {
+                // Restore button so user can retry
+                btn.disabled = false;
+                btn.textContent = "Place Order";
+                // Show error message
+                if (errBox) {
+                    errBox.textContent = err.message || "Failed to place order. Please try again.";
+                    errBox.classList.remove("d-none");
+                }
             }
         });
     }

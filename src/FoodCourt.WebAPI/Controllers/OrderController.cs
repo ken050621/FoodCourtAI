@@ -199,7 +199,7 @@ namespace FoodCourt.WebAPI.Controllers
                 id = vo.VendorOrderId,
                 orderId = vo.OrderId,
                 time = vo.Order?.CreatedAt.ToLocalTime().ToString("hh:mm tt"),
-                @ref = "Table " + vo.Order?.Table?.TableNumber,
+                @ref = vo.Order?.Table?.TableNumber ?? "?",
                 total = vo.VendorTotal,
                 status = vo.Status,
                 items = vo.OrderItems.Select(oi => new

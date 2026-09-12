@@ -90,7 +90,10 @@ const CustomerApi = {
             body: JSON.stringify(payload)
         });
 
-        if (!res.ok) throw new Error("Failed to place order");
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.message || "Failed to place order. Please try again.");
+        }
         const orderData = await res.json();
         
         localStorage.setItem("mock_active_order_id", orderData.orderId);

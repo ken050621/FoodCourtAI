@@ -29,9 +29,9 @@
             <h6 class="fw-bold text-muted text-uppercase mb-2">Payment Method</h6>
             <div class="vendor-card p-3 mb-4">
                 <select class="form-select" id="paymentMethod" required>
+                    <option value="cash" selected>Pay at Counter</option>
                     <option value="fpx">Online Banking (FPX ToyyibPay)</option>
                     <option value="card">Credit/Debit Card</option>
-                    <option value="cash">Pay at Counter</option>
                 </select>
             </div>
 
@@ -42,13 +42,14 @@
                 </div>
             </div>
 
+            <div id="checkoutError" class="alert alert-danger d-none py-2 small mb-3" role="alert"></div>
             <button type="submit" id="btnPlaceOrder" class="btn btn-app btn-app-primary w-100 py-3 text-uppercase fw-bold shadow-sm">Place Order</button>
         </form>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="/js/customer-api.js"></script>
-    <script src="/js/customer-ui.js"></script>
+    <script src="/js/customer-api.js?v=2"></script>
+    <script src="/js/customer-ui.js?v=2"></script>
 </body>
 </html>
 
