@@ -61,11 +61,17 @@
                     
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold">Quick Requests</label>
-                        <div class="d-flex flex-wrap gap-2">
+                        <div id="drinkQuickRequests" class="d-none flex-wrap gap-2">
                             <input type="checkbox" class="btn-check quick-request-cb" id="qr_noice" value="No Ice">
                             <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_noice">No Ice</label>
                             <input type="checkbox" class="btn-check quick-request-cb" id="qr_lessice" value="Less Ice">
                             <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_lessice">Less Ice</label>
+                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_nosugar" value="No Sugar">
+                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_nosugar">No Sugar</label>
+                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_lesssugar" value="Less Sugar">
+                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_lesssugar">Less Sugar</label>
+                        </div>
+                        <div id="foodQuickRequests" class="d-none flex-wrap gap-2">
                             <input type="checkbox" class="btn-check quick-request-cb" id="qr_nospicy" value="No Spicy">
                             <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_nospicy">No Spicy</label>
                             <input type="checkbox" class="btn-check quick-request-cb" id="qr_lessspicy" value="Less Spicy">

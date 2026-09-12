@@ -177,7 +177,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                         <img src="${item.img}" alt="${item.name}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 4px;" onerror="this.src='https://images.unsplash.com/photo-1626804475297-41609ea004eb?w=300&q=80'">
                     </td>
                     <td class="fw-bold">${item.name} <br><small class="text-muted fw-normal">${item.description || ''}</small></td>
-                    <td><span class="badge bg-light text-dark border">${item.category || 'Main'}</span></td>
+                    <td><span class="badge bg-light text-dark border">${item.category || 'Uncategorized'}</span></td>
                     <td>RM ${item.price.toFixed(2)}</td>
                     <td>${item.stock}</td>
                     <td>
@@ -207,7 +207,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                     if (item) {
                         document.getElementById('itemId').value = item.id;
                         document.getElementById('itemName').value = item.name;
-                        document.getElementById('itemCategory').value = item.category || 'Main';
+                        document.getElementById('itemCategory').value = item.category || '';
                         document.getElementById('itemDesc').value = item.description || '';
                         document.getElementById('itemPrice').value = item.price;
                         document.getElementById('itemStock').value = item.stock;

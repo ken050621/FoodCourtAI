@@ -104,10 +104,48 @@ document.addEventListener("DOMContentLoaded", async function() {
             document.getElementById('itemModalName').textContent = currentSelectedItem.name;
             document.getElementById('itemModalDesc').textContent = currentSelectedItem.description || '';
             document.getElementById('itemModalPrice').textContent = `RM ${currentSelectedItem.price.toFixed(2)}`;
-            document.getElementById('itemModalNotes').value = '';
+            const notesField = document.getElementById('itemModalNotes');
+            
+            const cat = (currentSelectedItem.category || '').toLowerCase();
+            const name = (currentSelectedItem.name || '').toLowerCase();
+            const isDrink = cat.includes('drink') || cat.includes('beverage');
+            const isDessert = cat.includes('dessert') || cat.includes('ice cream');
+            const isBurger = cat.includes('burger') || name.includes('burger');
+            
+            if (notesField) {
+                notesField.value = '';
+                if (isDrink) {
+                    notesField.placeholder = "E.g. Less ice, less sugar...";
+                } else if (isDessert) {
+                    notesField.placeholder = "E.g. Extra toppings, pack separately...";
+                } else if (isBurger) {
+                    notesField.placeholder = "E.g. No mayo, extra pickles, extra cheese...";
+                } else {
+                    notesField.placeholder = "E.g. Separate soup, sauce on side...";
+                }
+            }
             
             // Clear quick requests
             document.querySelectorAll('.quick-request-cb').forEach(cb => cb.checked = false);
+            
+            // Toggle food/drink quick request containers based on category
+            
+            const drinkContainer = document.getElementById('drinkQuickRequests');
+            const foodContainer = document.getElementById('foodQuickRequests');
+            
+            if (drinkContainer && foodContainer) {
+                if (isDrink) {
+                    drinkContainer.classList.remove('d-none');
+                    drinkContainer.classList.add('d-flex');
+                    foodContainer.classList.remove('d-flex');
+                    foodContainer.classList.add('d-none');
+                } else {
+                    foodContainer.classList.remove('d-none');
+                    foodContainer.classList.add('d-flex');
+                    drinkContainer.classList.remove('d-flex');
+                    drinkContainer.classList.add('d-none');
+                }
+            }
             
             if (currentSelectedItem.img) {
                 document.getElementById('itemModalImage').src = currentSelectedItem.img;

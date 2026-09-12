@@ -63,7 +63,7 @@ namespace FoodCourt.WebAPI.Controllers
                 VendorId = vendorId.Value,
                 Name = request.Name,
                 Description = request.Description,
-                Category = string.IsNullOrWhiteSpace(request.Category) ? "Main" : request.Category,
+                Category = request.Category ?? "",
                 Price = request.Price,
                 StockQuantity = request.Stock,
                 IsAvailable = request.IsAvailable
@@ -97,7 +97,7 @@ namespace FoodCourt.WebAPI.Controllers
 
             menuItem.Name = request.Name;
             menuItem.Description = request.Description;
-            menuItem.Category = string.IsNullOrWhiteSpace(request.Category) ? "Main" : request.Category;
+            menuItem.Category = request.Category ?? "";
             menuItem.Price = request.Price;
             menuItem.StockQuantity = request.Stock;
             menuItem.IsAvailable = request.IsAvailable;

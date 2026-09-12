@@ -95,11 +95,13 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label small fw-bold text-muted">Category</label>
-                            <select class="form-select form-select-sm" id="itemCategory" required>
-                                <option value="Main">Main</option>
-                                <option value="Beverage">Beverage</option>
-                                <option value="Dessert">Dessert</option>
-                            </select>
+                            <input type="text" class="form-control form-control-sm" id="itemCategory" list="categoryList" placeholder="e.g. Main, Beverage, Dessert">
+                            <datalist id="categoryList">
+                                <option value="Main">
+                                <option value="Beverage">
+                                <option value="Dessert">
+                                <option value="Set">
+                            </datalist>
                         </div>
                         <div class="mb-3">
                             <label class="form-label small fw-bold text-muted">Description</label>
