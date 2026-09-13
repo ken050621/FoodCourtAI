@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All Orders - FoodCourt AI</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="/css/vendor.css">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <style>
+        .hover-card:hover { transform: translateY(-3px); box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important; cursor: pointer; }
+        .order-row:hover { background-color: #f8f9fa; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="wrapper">
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar">
+            <div class="sidebar-header d-flex align-items-center">
+                <a href="/admin/dashboard.html" class="text-decoration-none text-dark d-flex align-items-center"><i class="bi bi-shield-lock-fill text-accent me-2"></i> FC Admin</a>
+            </div>
+            
+            <div class="sidebar-nav">
+                <a href="/admin/dashboard.html" class="nav-link">
+                    <i class="bi bi-speedometer2"></i> Dashboard
+                </a>
+                <a href="/admin/orders.html" class="nav-link active">
+                    <i class="bi bi-receipt"></i> All Orders
+                </a>
+                <a href="/admin/vendors.html" class="nav-link">
+                    <i class="bi bi-shop"></i> Vendor Mgmt
+                </a>
+                <a href="/admin/tables.html" class="nav-link">
+                    <i class="bi bi-qr-code"></i> Tables & QR
+                </a>
+                <a href="/admin/reports.html" class="nav-link">
+                    <i class="bi bi-bar-chart-line"></i> Reports
+                </a>
+                <a href="/admin/ai.html" class="nav-link">
+                    <i class="bi bi-robot"></i> AI Engine
+                </a>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="d-flex align-items-center gap-2 text-muted small px-3 py-2 mb-2">
+                    <i class="bi bi-info-circle"></i> Admin Portal
+                </div>
+                <button id="btnLogout" class="btn btn-link nav-link text-muted small w-100 text-start px-0 py-1 mt-2">
+                    <i class="bi bi-box-arrow-right me-2"></i>Logout
+                </button>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="d-flex justify-content-between align-items-end mb-4">
+                <div>
+                    <h3 class="m-0 fw-bold">All Orders</h3>
+                    <div class="text-muted small">View and search historical orders</div>
+                </div>
+                <div>
+                    <span class="badge bg-accent rounded-pill px-3 py-2"><i class="bi bi-star-fill me-1"></i>Administrator</span>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white p-4 border-bottom d-flex gap-3 align-items-center flex-wrap">
+                    <div class="flex-grow-1">
+                        <input type="text" id="searchOrderId" class="form-control" placeholder="Search orders (ID, Table, Vendor, Item)...">
+                    </div>
+                    <div>
+                        <select id="filterPayment" class="form-select">
+                            <option value="">All Payments</option>
+                            <option value="Paid">Paid</option>
+                            <option value="Pending">Pending</option>
+                        </select>
+                    </div>
+                    <div>
+                        <select id="filterStatus" class="form-select">
+                            <option value="">All Statuses</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Preparing">Preparing</option>
+                            <option value="Ready">Ready</option>
+                            <option value="Completed">Completed</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table mb-0 align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-4 cursor-pointer sort-header" data-sort="id" style="cursor: pointer;">Order ID <i class="bi bi-arrow-down-up text-muted ms-1 sort-icon"></i></th>
+                                    <th>Date</th>
+                                    <th>Table</th>
+                                    <th>Payment</th>
+                                    <th>Total</th>
+                                    <th>Vendors</th>
+                                    <th class="pe-4">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ordersTbody">
+                                <tr><td colspan="7" class="text-center py-4">Loading orders...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card-footer bg-white p-3 d-flex justify-content-between align-items-center">
+                    <div class="text-muted small" id="paginationInfo">Showing 0 orders</div>
+                    <div class="d-flex gap-2">
+                        <button id="btnPrevPage" class="btn btn-outline-secondary btn-sm" disabled>Previous</button>
+                        <button id="btnNextPage" class="btn btn-outline-secondary btn-sm" disabled>Next</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Order Details Modal -->
+    <div class="modal fade" id="orderDetailsModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-bottom-0 bg-light">
+                    <h5 class="modal-title fw-bold">Order Details</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="orderDetailsContent">
+                    <div class="text-center py-4">Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/admin-ui.js"></script>
+    <script>
+        let currentPage = 1;
+        const pageSize = 20;
+        let currentSortBy = 'date';
+        let currentSortDesc = true;
+
+        document.addEventListener("DOMContentLoaded", async () => {
+            const user = await AdminApi.checkAuth();
+            if (!user) {
+                window.location.href = "/admin/login.html";
+                return;
+            }
+
+            // Check URL for status filter (e.g. redirected from Dashboard Order Overview)
+            const params = new URLSearchParams(window.location.search);
+            const statusFilter = params.get('status');
+            if (statusFilter) {
+                const filterDropdown = document.getElementById('filterStatus');
+                if (filterDropdown) filterDropdown.value = statusFilter;
+            }
+
+            await loadOrders();
+
+            let debounceTimer;
+            document.getElementById("searchOrderId").addEventListener("input", () => {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => {
+                    currentPage = 1;
+                    loadOrders();
+                }, 300);
+            });
+
+            document.getElementById("filterPayment").addEventListener("change", () => {
+                currentPage = 1;
+                loadOrders();
+            });
+
+            document.getElementById("filterStatus").addEventListener("change", () => {
+                currentPage = 1;
+                loadOrders();
+            });
+
+            document.getElementById("btnPrevPage").addEventListener("click", () => {
+                if (currentPage > 1) {
+                    currentPage--;
+                    loadOrders();
+                }
+            });
+
+            document.getElementById("btnNextPage").addEventListener("click", () => {
+                currentPage++;
+                loadOrders();
+            });
+
+            document.querySelectorAll(".sort-header").forEach(header => {
+                header.addEventListener("click", () => {
+                    const sortBy = header.getAttribute("data-sort");
+                    if (currentSortBy === sortBy) {
+                        currentSortDesc = !currentSortDesc; // Toggle direction
+                    } else {
+                        currentSortBy = sortBy;
+                        currentSortDesc = false; // Default to ASC when switching to ID for the first time
+                    }
+                    
+                    // Update icons
+                    document.querySelectorAll(".sort-icon").forEach(icon => {
+                        icon.className = "bi bi-arrow-down-up text-muted ms-1 sort-icon";
+                    });
+                    
+                    const icon = header.querySelector(".sort-icon");
+                    if (icon) {
+                        icon.className = currentSortDesc ? "bi bi-arrow-down ms-1 sort-icon text-accent" : "bi bi-arrow-up ms-1 sort-icon text-accent";
+                    }
+
+                    currentPage = 1;
+                    loadOrders();
+                });
+            });
+        });
+
+        async function loadOrders() {
+            const tbody = document.getElementById("ordersTbody");
+            tbody.innerHTML = "<tr><td colspan='7' class='text-center py-4'><div class='spinner-border text-accent'></div></td></tr>";
+
+            const search = document.getElementById("searchOrderId").value;
+            const payStatus = document.getElementById("filterPayment").value;
+            const ordStatus = document.getElementById("filterStatus").value;
+
+            try {
+                const res = await AdminApi.getOrders(currentPage, pageSize, search, payStatus, ordStatus, currentSortBy, currentSortDesc);
+                const { data, pagination } = res;
+
+                if (data.length === 0) {
+                    tbody.innerHTML = "<tr><td colspan='7' class='text-center py-4 text-muted'>No orders found.</td></tr>";
+                } else {
+                    let html = "";
+                    data.forEach(o => {
+                        let statusBadge = "bg-secondary";
+                        if (o.status === "Preparing") statusBadge = "bg-info text-dark";
+                        if (o.status === "Ready") statusBadge = "bg-success";
+                        if (o.status === "Completed") statusBadge = "bg-dark";
+                        
+                        let payBadge = o.paymentStatus === "Paid" ? "bg-success" : "bg-warning text-dark";
+
+                        html += `
+                            <tr class="order-row" onclick="viewOrder(${o.id})">
+                                <td class="ps-4 fw-bold">#${o.id}</td>
+                                <td class="text-muted small">${o.date}</td>
+                                <td><span class="badge bg-light text-dark border">${o.table}</span></td>
+                                <td><span class="badge ${payBadge}">${o.paymentStatus}</span> <small class="text-muted d-block">${o.paymentMethod}</small></td>
+                                <td class="text-accent fw-bold">RM ${o.total.toFixed(2)}</td>
+                                <td class="small text-truncate" style="max-width: 150px;" title="${o.vendors}">${o.vendors}</td>
+                                <td class="pe-4"><span class="badge ${statusBadge}">${o.status}</span></td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                }
+
+                document.getElementById("paginationInfo").textContent = `Page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} total orders)`;
+                document.getElementById("btnPrevPage").disabled = pagination.page <= 1;
+                document.getElementById("btnNextPage").disabled = pagination.page >= pagination.totalPages;
+                currentPage = pagination.page;
+
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-danger">Error: ${err.message}</td></tr>`;
+            }
+        }
+
+        async function viewOrder(id) {
+            const modal = new bootstrap.Modal(document.getElementById("orderDetailsModal"));
+            const content = document.getElementById("orderDetailsContent");
+            content.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-accent"></div></div>';
+            modal.show();
+
+            try {
+                const order = await AdminApi.getOrderDetails(id);
+                
+                let payBadge = order.paymentStatus === "Paid" ? "bg-success" : "bg-warning text-dark";
+                let statBadge = "bg-secondary";
+                if (order.status === "Preparing") statBadge = "bg-info text-dark";
+                if (order.status === "Ready") statBadge = "bg-success";
+                if (order.status === "Completed") statBadge = "bg-dark";
+
+                let vendorHtml = "";
+                order.vendorOrders.forEach(vo => {
+                    let itemsHtml = vo.items.map(i => `
+                        <div class="d-flex justify-content-between small border-bottom py-1">
+                            <span>${i.qty}x ${i.name}</span>
+                            <span class="text-muted">RM ${i.subtotal.toFixed(2)}</span>
+                        </div>
+                    `).join("");
+
+                    vendorHtml += `
+                        <div class="card mb-3 shadow-sm border-0 bg-light">
+                            <div class="card-body p-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="mb-0 fw-bold"><i class="bi bi-shop me-2"></i>${vo.vendorName}</h6>
+                                    <span class="badge bg-secondary">${vo.status}</span>
+                                </div>
+                                ${itemsHtml}
+                                <div class="d-flex justify-content-end mt-2 fw-bold text-accent">
+                                    Vendor Total: RM ${vo.total.toFixed(2)}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                content.innerHTML = `
+                    <div class="row mb-4">
+                        <div class="col-sm-6">
+                            <h4 class="fw-bold mb-1">Order #${order.id}</h4>
+                            <div class="text-muted small mb-2">${order.date}</div>
+                            <div><span class="badge border text-dark">Table ${order.table}</span></div>
+                        </div>
+                        <div class="col-sm-6 text-sm-end mt-3 mt-sm-0">
+                            <div class="mb-2"><span class="badge ${statBadge} fs-6">${order.status}</span></div>
+                            <div><span class="badge ${payBadge}">${order.paymentStatus}</span> (${order.paymentMethod})</div>
+                            ${order.billCode ? `<div class="text-muted small mt-1">Ref: ${order.billCode}</div>` : ""}
+                        </div>
+                    </div>
+                    
+                    <h6 class="fw-bold mb-3 border-bottom pb-2">Vendor Fulfillments</h6>
+                    ${vendorHtml}
+
+                    <div class="d-flex justify-content-between align-items-center mt-4 bg-white p-3 rounded border shadow-sm">
+                        <h5 class="mb-0 fw-bold">Grand Total</h5>
+                        <h4 class="mb-0 text-accent fw-bold">RM ${order.total.toFixed(2)}</h4>
+                    </div>
+                `;
+            } catch (err) {
+                content.innerHTML = `<div class="alert alert-danger">${err.message}</div>`;
+            }
+        }
+    </script>
+</body>
+</html>

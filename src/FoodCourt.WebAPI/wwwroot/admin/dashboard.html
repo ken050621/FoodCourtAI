@@ -32,6 +32,9 @@
                 <a href="/admin/dashboard.html" class="nav-link active">
                     <i class="bi bi-speedometer2"></i> Dashboard
                 </a>
+                <a href="/admin/orders.html" class="nav-link">
+                    <i class="bi bi-receipt"></i> All Orders
+                </a>
                 <a href="/admin/vendors.html" class="nav-link">
                     <i class="bi bi-shop"></i> Vendor Mgmt
                 </a>
@@ -120,7 +123,7 @@
                             <h5 class="fw-bold mb-4">Order Overview</h5>
                             <div class="row text-center g-3">
                                 <div class="col-6 col-md-3">
-                                    <a href="#recentOrdersTable" class="text-decoration-none d-block">
+                                    <a href="/admin/orders.html?status=Pending" class="text-decoration-none d-block">
                                         <div class="p-3 bg-light rounded hover-card">
                                             <h3 class="fw-bold text-secondary mb-1" id="overviewPending">--</h3>
                                             <div class="text-muted small text-uppercase fw-bold">Pending</div>
@@ -128,7 +131,7 @@
                                     </a>
                                 </div>
                                 <div class="col-6 col-md-3">
-                                    <a href="#recentOrdersTable" class="text-decoration-none d-block">
+                                    <a href="/admin/orders.html?status=Preparing" class="text-decoration-none d-block">
                                         <div class="p-3 bg-info bg-opacity-10 rounded hover-card">
                                             <h3 class="fw-bold text-info mb-1" id="overviewPreparing">--</h3>
                                             <div class="text-muted small text-uppercase fw-bold">Preparing</div>
@@ -136,7 +139,7 @@
                                     </a>
                                 </div>
                                 <div class="col-6 col-md-3">
-                                    <a href="#recentOrdersTable" class="text-decoration-none d-block">
+                                    <a href="/admin/orders.html?status=Ready" class="text-decoration-none d-block">
                                         <div class="p-3 bg-success bg-opacity-10 rounded hover-card">
                                             <h3 class="fw-bold text-success mb-1" id="overviewReady">--</h3>
                                             <div class="text-muted small text-uppercase fw-bold">Ready</div>
@@ -144,7 +147,7 @@
                                     </a>
                                 </div>
                                 <div class="col-6 col-md-3">
-                                    <a href="#recentOrdersTable" class="text-decoration-none d-block">
+                                    <a href="/admin/orders.html?status=Completed" class="text-decoration-none d-block">
                                         <div class="p-3 bg-dark bg-opacity-10 rounded hover-card">
                                             <h3 class="fw-bold text-dark mb-1" id="overviewCompleted">--</h3>
                                             <div class="text-muted small text-uppercase fw-bold">Completed</div>
@@ -158,7 +161,7 @@
 
                 <!-- Quick Actions -->
                 <div class="col-lg-4">
-                    <div class="card border-0 shadow-sm h-100">
+                    <div class="card border-0 shadow-sm h-100 bg-white">
                         <div class="card-body p-4">
                             <h5 class="fw-bold mb-4">Quick Actions</h5>
                             <div class="d-flex flex-column gap-2">
@@ -172,29 +175,34 @@
                 </div>
             </div>
 
-            <!-- Recent Orders -->
-            <div class="card border-0 shadow-sm">
-                <div class="card-body p-4">
-                    <h5 class="fw-bold mb-4">Recent Orders</h5>
-                    <div class="mb-3">
-                        <input type="text" class="form-control table-search-input" data-table-target="#recentOrdersTable" placeholder="Search recent orders...">
+            <!-- Recent Orders Section -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white p-4 border-bottom d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold m-0">Recent Orders</h5>
+                    <div style="width: 200px;">
+                        <input type="text" class="form-control form-control-sm table-search-input" data-table-target="#recentOrdersTable" placeholder="Search orders...">
                     </div>
+                </div>
+                <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0" id="recentOrdersTable">
+                        <table class="table mb-0 align-middle" id="recentOrdersTable">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Order ID</th>
+                                    <th class="ps-4">Order ID</th>
                                     <th>Status</th>
-                                    <th>Payment Status</th>
+                                    <th>Payment</th>
                                     <th>Total</th>
-                                    <th>Date/Time</th>
+                                    <th>Date</th>
                                 </tr>
                             </thead>
                             <tbody id="recentOrdersTbody">
-                                <tr><td colspan="5" class="text-center text-muted py-4">Loading recent orders...</td></tr>
+                                <tr><td colspan="5" class="text-center py-4">Loading recent orders...</td></tr>
                             </tbody>
                         </table>
                     </div>
+                </div>
+                <div class="card-footer bg-white p-3 text-center">
+                    <a href="/admin/orders.html" class="text-decoration-none fw-bold small">View All Orders <i class="bi bi-arrow-right"></i></a>
                 </div>
             </div>
 

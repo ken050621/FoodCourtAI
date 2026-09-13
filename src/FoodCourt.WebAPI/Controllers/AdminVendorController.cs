@@ -23,6 +23,7 @@ namespace FoodCourt.WebAPI.Controllers
         {
             var vendors = await _context.Vendors
                 .Include(v => v.SystemUser)
+                .OrderBy(v => v.VendorId)
                 .Select(v => new
                 {
                     id = v.VendorId,
@@ -102,6 +103,7 @@ namespace FoodCourt.WebAPI.Controllers
 
             vendor.VendorName = request.Name;
             vendor.Description = request.Description;
+            Console.WriteLine($"DEBUG: Updating vendor {id} IsActive to {request.IsActive}");
             vendor.IsActive = request.IsActive;
 
             // Optional password update

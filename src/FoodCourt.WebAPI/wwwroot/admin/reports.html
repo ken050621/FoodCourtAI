@@ -18,8 +18,11 @@
             </div>
             
             <div class="sidebar-nav">
-                <a href="/admin/dashboard.html" class="nav-link">
+                                <a href="/admin/dashboard.html" class="nav-link">
                     <i class="bi bi-speedometer2"></i> Dashboard
+                </a>
+                <a href="/admin/orders.html" class="nav-link">
+                    <i class="bi bi-receipt"></i> All Orders
                 </a>
                 <a href="/admin/vendors.html" class="nav-link">
                     <i class="bi bi-shop"></i> Vendor Mgmt
@@ -161,10 +164,15 @@
                     
                     thead.innerHTML = `<tr><th>Date</th><th>Total Orders</th><th class="text-end">Revenue</th></tr>`;
                     data.forEach(row => {
-                        labels.push(row.date);
+                        // Parse "YYYY-MM-DD" safely
+                        const parts = row.date.split('-');
+                        const d = new Date(parts[0], parts[1]-1, parts[2]);
+                        const formattedDate = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); // e.g., "9 Sep"
+                        
+                        labels.push(formattedDate);
                         revenueData.push(row.revenue);
                         tbody.innerHTML += `<tr>
-                            <td>${row.date}</td>
+                            <td>${formattedDate}</td>
                             <td>${row.totalOrders}</td>
                             <td class="text-end">RM ${row.revenue.toFixed(2)}</td>
                         </tr>`;
@@ -174,10 +182,14 @@
                     
                     thead.innerHTML = `<tr><th>Month</th><th>Total Orders</th><th class="text-end">Revenue</th></tr>`;
                     data.forEach(row => {
-                        labels.push(row.month);
+                        // Parse "YYYY-MMM" safely
+                        const parts = row.month.split('-');
+                        const formattedMonth = `${parts[1]} ${parts[0]}`; // e.g., "Sep 2026"
+                        
+                        labels.push(formattedMonth);
                         revenueData.push(row.revenue);
                         tbody.innerHTML += `<tr>
-                            <td>${row.month}</td>
+                            <td>${formattedMonth}</td>
                             <td>${row.totalOrders}</td>
                             <td class="text-end">RM ${row.revenue.toFixed(2)}</td>
                         </tr>`;
@@ -200,13 +212,23 @@
                             backgroundColor: 'rgba(52, 152, 219, 0.6)',
                             borderColor: 'rgba(41, 128, 185, 1)',
                             borderWidth: 1,
-                            borderRadius: 4
+                            borderRadius: 4,
+                            maxBarThickness: 60
                         }]
                     },
                     options: {
                         responsive: true,
                         maintainAspectRatio: false,
                         scales: {
+                            x: {
+                                type: 'category',
+                                ticks: {
+                                    autoSkip: false
+                                },
+                                grid: {
+                                    display: false
+                                }
+                            },
                             y: {
                                 beginAtZero: true,
                                 ticks: {

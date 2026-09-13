@@ -72,6 +72,15 @@ namespace FoodCourt.WebAPI.Controllers
                 return Unauthorized(new { message = "Invalid username or password" });
             }
 
+            if (user.Role == "Vendor")
+            {
+                var vendor = await _context.Vendors.FirstOrDefaultAsync(v => v.UserId == user.UserId);
+                if (vendor != null && !vendor.IsActive)
+                {
+                    return Unauthorized(new { message = "This vendor account has been deactivated." });
+                }
+            }
+
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.Name, user.Username),

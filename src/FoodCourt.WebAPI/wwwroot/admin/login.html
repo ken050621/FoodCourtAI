@@ -19,8 +19,10 @@
                     // Already authenticated — redirect before page becomes visible
                     if (data.role === 'Admin') {
                         window.location.replace('/admin/dashboard.html');
+                    } else if (data.role === 'Vendor') {
+                        window.location.replace('/vendor/dashboard.html');
                     } else {
-                        window.location.replace('/access-denied.html');
+                        window.location.replace('/');
                     }
                     return; // Keep page hidden during redirect
                 }

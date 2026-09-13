@@ -28,12 +28,27 @@ namespace FoodCourt.WebAPI.Controllers
                 .Where(o => o.PaymentStatus == "Paid" || o.PaymentMethod == "cash")
                 .SumAsync(o => (decimal?)o.TotalAmount) ?? 0m;
 
-            // Order Overview counts (based on VendorOrders since that's where states are tracked)
-            var vendorOrders = await _context.VendorOrders.ToListAsync();
-            var pendingOrders = vendorOrders.Count(vo => vo.Status == "Pending");
-            var preparingOrders = vendorOrders.Count(vo => vo.Status == "Preparing");
-            var readyOrders = vendorOrders.Count(vo => vo.Status == "Ready");
-            var completedOrders = vendorOrders.Count(vo => vo.Status == "Completed");
+            // Order Overview counts (based on valid actionable Customer Orders)
+            var validOrdersData = await _context.Orders
+                .Where(o => o.PaymentStatus == "Paid" || o.PaymentMethod == "cash")
+                .Select(o => new {
+                    VendorStatuses = o.VendorOrders.Select(vo => vo.Status).ToList()
+                })
+                .ToListAsync();
+
+            int pendingOrders = 0, preparingOrders = 0, readyOrders = 0, completedOrders = 0;
+            foreach (var o in validOrdersData)
+            {
+                var overallStatus = "Pending";
+                if (o.VendorStatuses.Any() && o.VendorStatuses.All(s => s == "Completed")) overallStatus = "Completed";
+                else if (o.VendorStatuses.Any() && o.VendorStatuses.All(s => s == "Ready" || s == "Completed")) overallStatus = "Ready";
+                else if (o.VendorStatuses.Any(s => s == "Preparing" || s == "Ready")) overallStatus = "Preparing";
+
+                if (overallStatus == "Pending") pendingOrders++;
+                else if (overallStatus == "Preparing") preparingOrders++;
+                else if (overallStatus == "Ready") readyOrders++;
+                else if (overallStatus == "Completed") completedOrders++;
+            }
 
             // Recent Orders (Top 5 actual Orders)
             var recentOrdersList = await _context.Orders

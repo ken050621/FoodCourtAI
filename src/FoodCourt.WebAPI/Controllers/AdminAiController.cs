@@ -24,13 +24,11 @@ namespace FoodCourt.WebAPI.Controllers
         public async Task<IActionResult> GetRules()
         {
             var rules = await _context.AssociationRules
-                .Include(r => r.AntecedentItem)
-                .Include(r => r.ConsequentItem)
                 .OrderByDescending(r => r.Lift)
                 .Select(r => new {
                     id = r.RuleId,
-                    antecedent = r.AntecedentItem.Name,
-                    consequent = r.ConsequentItem.Name,
+                    antecedent = _context.MenuItems.Where(m => m.MenuItemId == r.AntecedentItemId).Select(m => m.Name).FirstOrDefault() ?? "Unknown Item",
+                    consequent = _context.MenuItems.Where(m => m.MenuItemId == r.ConsequentItemId).Select(m => m.Name).FirstOrDefault() ?? "Unknown Item",
                     support = r.Support,
                     confidence = r.Confidence,
                     lift = r.Lift,

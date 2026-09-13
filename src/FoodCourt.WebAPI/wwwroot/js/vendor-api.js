@@ -28,8 +28,11 @@ const VendorApi = {
         }
         const data = await resp.json();
         if (data.role !== 'Vendor') {
-            // Authenticated but wrong role (e.g. Admin) → access denied
-            window.location.href = '/access-denied.html';
+            if (data.role === 'Admin') {
+                window.location.href = '/admin/dashboard.html';
+            } else {
+                window.location.href = '/';
+            }
             return null;
         }
         return data;

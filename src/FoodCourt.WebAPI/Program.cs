@@ -59,7 +59,7 @@ app.UseAuthorization();
 app.Use(async (context, next) =>
 {
     var path = context.Request.Path.Value?.ToLower();
-    if (path != null && !path.Contains("access-denied.html"))
+    if (path != null)
     {
         if (path.StartsWith("/admin") && !path.Contains("login.html"))
         {
@@ -70,7 +70,10 @@ app.Use(async (context, next) =>
             }
             if (!context.User.IsInRole("Admin"))
             {
-                context.Response.Redirect("/access-denied.html");
+                if (context.User.IsInRole("Vendor"))
+                    context.Response.Redirect("/vendor/dashboard.html");
+                else
+                    context.Response.Redirect("/");
                 return;
             }
         }
@@ -83,7 +86,10 @@ app.Use(async (context, next) =>
             }
             if (!context.User.IsInRole("Vendor"))
             {
-                context.Response.Redirect("/access-denied.html");
+                if (context.User.IsInRole("Admin"))
+                    context.Response.Redirect("/admin/dashboard.html");
+                else
+                    context.Response.Redirect("/");
                 return;
             }
         }

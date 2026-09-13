@@ -18,8 +18,11 @@
             </div>
             
             <div class="sidebar-nav">
-                <a href="/admin/dashboard.html" class="nav-link">
+                                <a href="/admin/dashboard.html" class="nav-link">
                     <i class="bi bi-speedometer2"></i> Dashboard
+                </a>
+                <a href="/admin/orders.html" class="nav-link">
+                    <i class="bi bi-receipt"></i> All Orders
                 </a>
                 <a href="/admin/vendors.html" class="nav-link">
                     <i class="bi bi-shop"></i> Vendor Mgmt
@@ -305,7 +308,7 @@
         }
 
         window.viewQr = function(imgSrc, tableNumber, isActive) {
-            document.getElementById('qrViewTitle').innerHTML = `Table \${tableNumber} \${isActive ? '<span class="badge bg-success bg-opacity-10 text-success ms-2">Active</span>' : '<span class="badge bg-danger bg-opacity-10 text-danger ms-2">INACTIVE</span>'}`;
+            document.getElementById('qrViewTitle').innerHTML = `Table ${tableNumber} ${isActive ? '<span class="badge bg-success bg-opacity-10 text-success ms-2">Active</span>' : '<span class="badge bg-danger bg-opacity-10 text-danger ms-2">INACTIVE</span>'}`;
             
             if (isActive) {
                 document.getElementById('qrInactiveWarning').classList.add('d-none');

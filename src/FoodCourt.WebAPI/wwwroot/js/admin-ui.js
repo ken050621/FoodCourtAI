@@ -180,8 +180,11 @@ const AdminApi = {
         if (res.ok) {
             const data = await res.json();
             if (data.role !== 'Admin') {
-                // Authenticated but wrong role (e.g. Vendor) → access denied
-                window.location.href = '/access-denied.html';
+                if (data.role === 'Vendor') {
+                    window.location.href = '/vendor/dashboard.html';
+                } else {
+                    window.location.href = '/';
+                }
                 return null;
             }
             return data;
@@ -316,6 +319,24 @@ const AdminApi = {
         const res = await fetch('/api/admin/dashboard/metrics');
         if (!res.ok) throw new Error('Failed to fetch metrics');
         return await res.json();
+    },
+
+    getOrders: async function(page = 1, pageSize = 20, search = '', paymentStatus = '', orderStatus = '', sortBy = 'date', sortDesc = true) {
+        const params = new URLSearchParams({ page, pageSize, sortDesc });
+        if (search) params.append('search', search);
+        if (paymentStatus) params.append('paymentStatus', paymentStatus);
+        if (orderStatus) params.append('orderStatus', orderStatus);
+        if (sortBy) params.append('sortBy', sortBy);
+        
+        const res = await fetch(`/api/admin/orders?${params.toString()}`);
+        if (!res.ok) throw new Error('Failed to fetch orders');
+        return await res.json();
+    },
+
+    getOrderDetails: async function(id) {
+        const res = await fetch(`/api/admin/orders/${id}`);
+        if (!res.ok) throw new Error('Failed to fetch order details');
+        return await res.json();
     }
 };
 
@@ -338,8 +359,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 );
                 if (data.role === 'Admin') {
                     window.location.href = "/admin/dashboard.html";
+                } else if (data.role === 'Vendor') {
+                    window.location.href = "/vendor/dashboard.html";
                 } else {
-                    window.location.href = "/access-denied.html";
+                    window.location.href = "/";
                 }
             } catch (err) {
                 errBox.textContent = err.message;
