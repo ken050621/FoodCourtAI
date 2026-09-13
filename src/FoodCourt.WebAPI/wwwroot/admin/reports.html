@@ -55,6 +55,10 @@
                     <h3 class="m-0 fw-bold">Business Intelligence Reports</h3>
                     <div class="text-muted small">Analyze daily transactions and monthly revenue</div>
                 </div>
+                <div class="text-end">
+                    <div class="text-muted small fw-bold text-uppercase">Total Lifetime Revenue</div>
+                    <h2 class="m-0 fw-bold text-success" id="totalRevenueDisplay">RM 0.00</h2>
+                </div>
             </div>
 
             <div class="row mb-4">
@@ -119,6 +123,16 @@
         document.addEventListener('DOMContentLoaded', async () => {
             const user = await AdminApi.checkAuth();
             if (!user) return;
+            
+            try {
+                const metrics = await AdminApi.getMetrics();
+                const totalRevEl = document.getElementById("totalRevenueDisplay");
+                if (totalRevEl && metrics && metrics.totalRevenue !== undefined) {
+                    totalRevEl.textContent = "RM " + metrics.totalRevenue.toFixed(2);
+                }
+            } catch (err) {
+                console.error("Failed to load metrics", err);
+            }
             
             // Set default dates
             const today = new Date();

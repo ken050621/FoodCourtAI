@@ -24,6 +24,7 @@ namespace FoodCourt.WebAPI.Controllers
             var query = _context.Orders
                 .Include(o => o.VendorOrders)
                 .Include(o => o.Table)
+                .Where(o => o.PaymentStatus == "Paid" || o.PaymentMethod == "cash")
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(search))
