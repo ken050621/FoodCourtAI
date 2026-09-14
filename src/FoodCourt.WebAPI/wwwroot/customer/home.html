@@ -48,15 +48,15 @@
     <div class="modal fade" id="itemModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content border-0 shadow">
-                <div class="modal-header border-bottom-0 pb-0">
-                    <h5 class="modal-title fw-bold" id="itemModalName">Item Name</h5>
+                <div class="modal-header border-bottom-0 pb-0 justify-content-end">
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <div class="modal-body">
+                <div class="modal-body pt-0">
                     <div id="itemModalImageContainer" class="mb-3 text-center d-none">
                         <img id="itemModalImage" src="" alt="Food Image" class="img-fluid rounded shadow-sm" style="max-height: 200px; object-fit: cover; width: 100%;">
                     </div>
-                    <p class="text-muted small" id="itemModalDesc"></p>
+                    <h5 class="fw-bold mb-1" id="itemModalName">Item Name</h5>
+                    <p class="text-muted small mb-2" id="itemModalDesc"></p>
                     <h5 class="fw-bold text-accent mb-3" id="itemModalPrice">RM 0.00</h5>
                     
                     <div id="modifiersContainer" class="mb-3 d-flex flex-column gap-3">
@@ -65,7 +65,7 @@
 
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold">Other Special Request / Notes</label>
-                        <textarea class="form-control" id="itemModalNotes" rows="2" placeholder="E.g. Separate soup"></textarea>
+                        <textarea class="form-control" id="itemModalNotes" rows="2" placeholder="Add any additional requests or instructions..."></textarea>
                     </div>
 
                     <div class="d-flex align-items-center justify-content-between mb-2">

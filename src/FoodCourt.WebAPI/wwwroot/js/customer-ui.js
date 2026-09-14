@@ -105,17 +105,30 @@ document.addEventListener("DOMContentLoaded", async function() {
             document.getElementById('itemModalName').textContent = currentSelectedItem.name;
             document.getElementById('itemModalDesc').textContent = currentSelectedItem.description || '';
             document.getElementById('itemModalPrice').textContent = `RM ${currentSelectedItem.price.toFixed(2)}`;
+            
+            const imgContainer = document.getElementById('itemModalImageContainer');
+            const imgElement = document.getElementById('itemModalImage');
+            if (currentSelectedItem.img) {
+                imgElement.src = currentSelectedItem.img;
+                imgContainer.classList.remove('d-none');
+            } else {
+                imgElement.src = '';
+                imgContainer.classList.add('d-none');
+            }
+
             const notesField = document.getElementById('itemModalNotes');
             
             if (notesField) {
                 notesField.value = '';
-                notesField.placeholder = "E.g. Separate soup, extra sauce on side...";
+                notesField.placeholder = "Add any additional requests or instructions...";
             }
             
             const modContainer = document.getElementById('modifiersContainer');
             if (modContainer) {
                 modContainer.innerHTML = '';
                 if (currentSelectedItem.modifiers && currentSelectedItem.modifiers.length > 0) {
+                    modContainer.innerHTML = `<label class="form-label text-muted small fw-bold mb-3">Customizations (Quick Requests)</label>`;
+                    
                     currentSelectedItem.modifiers.forEach((mod, sIdx) => {
                         let optionsHtml = '';
                         mod.options.forEach((opt, oIdx) => {
@@ -129,7 +142,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                         
                         modContainer.innerHTML += `
                             <div>
-                                <label class="form-label text-muted small fw-bold mb-2">${mod.name}</label>
+                                <label class="form-label text-dark small fw-bold mb-2">${mod.name}</label>
                                 <div class="d-flex flex-wrap gap-3">
                                     ${optionsHtml}
                                 </div>

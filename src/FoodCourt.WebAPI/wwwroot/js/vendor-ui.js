@@ -139,7 +139,14 @@ document.addEventListener("DOMContentLoaded", async () => {
                 nameEls.forEach(el => el.textContent = stats.vendorName);
 
                 document.getElementById("statTotalOrders").textContent = stats.totalOrders;
-                document.getElementById("statRevenue").textContent = "RM " + stats.todayRevenue.toFixed(2);
+                const elRev = document.getElementById("statRevenue");
+                if (elRev) elRev.textContent = "RM " + stats.todayRevenue.toFixed(2);
+                
+                const elComp = document.getElementById("statCompleted");
+                if (elComp) {
+                    const completed = stats.completedCount !== undefined ? stats.completedCount : (stats.totalOrders - (stats.pendingCount + stats.preparingCount + stats.readyCount));
+                    elComp.textContent = completed > 0 ? completed : 0;
+                }
                 
                 document.getElementById("statPending").textContent = stats.pendingCount;
                 document.getElementById("statPreparing").textContent = stats.preparingCount;
@@ -222,8 +229,37 @@ document.addEventListener("DOMContentLoaded", async () => {
         const customizationsContainer = document.getElementById("customizationSectionsContainer");
         const btnAddSection = document.getElementById("btnAddSection");
         
+        const PRESETS = {
+            spiciness: { name: "Spiciness", options: [{name: "No Spicy"}, {name: "Less Spicy"}, {name: "Normal Spicy"}] },
+            sauce: { name: "Sauce", options: [{name: "No Sauce"}, {name: "Sauce on Side"}, {name: "Extra Sauce"}] },
+            vegetables: { name: "Vegetables", options: [{name: "No Vegetables"}, {name: "Normal Vegetables"}] },
+            ice: { name: "Ice", options: [{name: "No Ice"}, {name: "Less Ice"}, {name: "Normal Ice"}] },
+            sugar: { name: "Sugar", options: [{name: "No Sugar"}, {name: "Less Sugar"}, {name: "Normal Sugar"}] }
+        };
+
         const renderCustomizations = (sections) => {
             customizationsContainer.innerHTML = '';
+            
+            const safeSections = sections || [];
+            if (typeof PRESETS !== 'undefined') {
+                document.querySelectorAll('.btnAddPreset').forEach(btn => {
+                    const presetKey = btn.getAttribute('data-preset');
+                    const presetData = PRESETS[presetKey];
+                    if (presetData) {
+                        const isSelected = safeSections.some(sec => sec.name === presetData.name);
+                        if (isSelected) {
+                            btn.classList.remove('btn-outline-secondary');
+                            btn.classList.add('btn-primary');
+                            btn.innerHTML = `<i class="bi bi-check"></i> ${presetData.name}`;
+                        } else {
+                            btn.classList.remove('btn-primary');
+                            btn.classList.add('btn-outline-secondary');
+                            btn.innerHTML = `<i class="bi bi-plus"></i> ${presetData.name}`;
+                        }
+                    }
+                });
+            }
+
             if(!sections || sections.length === 0) return;
             sections.forEach((s, sIdx) => {
                 const sectionEl = document.createElement("div");
@@ -253,6 +289,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 `;
                 customizationsContainer.appendChild(sectionEl);
             });
+
+
         };
 
         const getCustomizationsData = () => {
@@ -277,13 +315,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 renderCustomizations(current);
             });
         }
-        const PRESETS = {
-            spiciness: { name: "Spiciness", options: [{name: "No Spicy"}, {name: "Less Spicy"}, {name: "Normal Spicy"}] },
-            sauce: { name: "Sauce", options: [{name: "No Sauce"}, {name: "Sauce on Side"}, {name: "Extra Sauce"}] },
-            vegetables: { name: "Vegetables", options: [{name: "No Vegetables"}, {name: "Normal Vegetables"}] },
-            ice: { name: "Ice", options: [{name: "No Ice"}, {name: "Less Ice"}, {name: "Normal Ice"}] },
-            sugar: { name: "Sugar", options: [{name: "No Sugar"}, {name: "Less Sugar"}, {name: "Normal Sugar"}] }
-        };
+
 
         document.querySelectorAll('.btnAddPreset').forEach(btn => {
             btn.addEventListener('click', (e) => {
@@ -291,7 +323,15 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const presetData = PRESETS[presetKey];
                 if (presetData) {
                     const current = getCustomizationsData();
-                    current.push(JSON.parse(JSON.stringify(presetData)));
+                    const existingIndex = current.findIndex(sec => sec.name === presetData.name);
+                    
+                    if (existingIndex !== -1) {
+                        // Already exists, remove it (toggle off)
+                        current.splice(existingIndex, 1);
+                    } else {
+                        // Doesn't exist, add it (toggle on)
+                        current.push(JSON.parse(JSON.stringify(presetData)));
+                    }
                     renderCustomizations(current);
                 }
             });
@@ -581,7 +621,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const loadKanbanOrders = async (isBackground = false) => {
             try {
-                const result = await window.VendorApi.getOrders(1, 100, '', 'Active', 'date', false); 
+                const result = await window.VendorApi.getOrders(1, 100, '', 'Active', 'date', true); 
                 const orders = result.data;
                 
                 let pendingHtml = '';
@@ -628,11 +668,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     `;
                 };
 
-                const urlParams = new URLSearchParams(window.location.search);
-                const filterStatus = urlParams.get('status');
-
                 orders.forEach(order => {
-                    if (filterStatus && order.status !== filterStatus && filterStatus !== 'Active') return;
                     if (order.status === 'Pending') { pendingHtml += createOrderCardHtml(order); pCount++; }
                     else if (order.status === 'Preparing') { preparingHtml += createOrderCardHtml(order); prCount++; }
                     else if (order.status === 'Ready') { readyHtml += createOrderCardHtml(order); rCount++; }
@@ -658,7 +694,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         // --- LIST VIEW ---
         let listPage = 1;
-        let listSortBy = 'id';
+        let listSortBy = 'date';
         let listSortDesc = true;
 
         const loadListOrders = async (isBackground = false) => {
@@ -762,6 +798,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (sel) {
                 sel.value = filterStatus;
                 loadListOrders(false);
+            }
+            
+            // Switch to List View tab automatically
+            const listTabEl = document.getElementById('list-tab');
+            if (listTabEl) {
+                const listTab = new bootstrap.Tab(listTabEl);
+                listTab.show();
             }
         }
     }

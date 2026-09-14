@@ -151,6 +151,9 @@
                 e.preventDefault();
                 await generateReport();
             });
+            
+            // Automatically generate report on load
+            generateReport();
         });
 
         let currentChart = null;
