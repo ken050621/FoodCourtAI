@@ -33,7 +33,15 @@ namespace FoodCourt.WebAPI.Controllers
                     img = m.ImageUrl,
                     category = m.Category,
                     stock = m.StockQuantity,
-                    isAvailable = m.IsAvailable
+                    isAvailable = m.IsAvailable,
+                    modifiers = m.ModifierSections.Select(s => new {
+                        id = s.Id,
+                        name = s.Name,
+                        options = s.Options.Select(o => new {
+                            id = o.Id,
+                            name = o.Name
+                        })
+                    })
                 })
                 .ToListAsync();
 
@@ -71,7 +79,15 @@ namespace FoodCourt.WebAPI.Controllers
                     img = m.ImageUrl,
                     category = m.Category,
                     stock = m.StockQuantity,
-                    isAvailable = m.IsAvailable
+                    isAvailable = m.IsAvailable,
+                    modifiers = m.ModifierSections.Select(s => new {
+                        id = s.Id,
+                        name = s.Name,
+                        options = s.Options.Select(o => new {
+                            id = o.Id,
+                            name = o.Name
+                        })
+                    })
                 })
                 .ToListAsync();
 
@@ -95,7 +111,15 @@ namespace FoodCourt.WebAPI.Controllers
                     img = m.ImageUrl,
                     category = m.Category,
                     stock = m.StockQuantity,
-                    isAvailable = m.IsAvailable
+                    isAvailable = m.IsAvailable,
+                    modifiers = m.ModifierSections.Select(s => new {
+                        id = s.Id,
+                        name = s.Name,
+                        options = s.Options.Select(o => new {
+                            id = o.Id,
+                            name = o.Name
+                        })
+                    })
                 })
                 .ToListAsync();
 
@@ -120,6 +144,26 @@ namespace FoodCourt.WebAPI.Controllers
                 IsAvailable = request.IsAvailable
             };
 
+            if (!string.IsNullOrWhiteSpace(request.CustomizationConfig))
+            {
+                try
+                {
+                    var sections = System.Text.Json.JsonSerializer.Deserialize<List<FoodCourt.WebAPI.Models.ModifierSection>>(request.CustomizationConfig, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    if (sections != null)
+                    {
+                        foreach (var s in sections)
+                        {
+                            menuItem.ModifierSections.Add(s);
+                        }
+                    }
+                }
+                catch (System.Exception ex)
+                {
+                    // Ignore or handle parsing error
+                    System.Console.WriteLine("Failed to parse CustomizationConfig: " + ex.Message);
+                }
+            }
+
             if (request.Image != null)
             {
                 menuItem.ImageUrl = await SaveImageAsync(request.Image);
@@ -138,7 +182,7 @@ namespace FoodCourt.WebAPI.Controllers
             var vendorId = await GetCurrentVendorId();
             if (vendorId == null) return Unauthorized();
 
-            var menuItem = await _context.MenuItems.FirstOrDefaultAsync(m => m.MenuItemId == id && m.VendorId == vendorId);
+            var menuItem = await _context.MenuItems.Include(m => m.ModifierSections).ThenInclude(s => s.Options).FirstOrDefaultAsync(m => m.MenuItemId == id && m.VendorId == vendorId);
             if (menuItem == null) return NotFound();
 
             menuItem.Name = request.Name;
@@ -153,6 +197,30 @@ namespace FoodCourt.WebAPI.Controllers
                 menuItem.ImageUrl = await SaveImageAsync(request.Image);
             }
 
+            if (request.CustomizationConfig != null)
+            {
+                _context.ModifierSections.RemoveRange(menuItem.ModifierSections);
+                
+                if (!string.IsNullOrWhiteSpace(request.CustomizationConfig))
+                {
+                    try
+                    {
+                        var sections = System.Text.Json.JsonSerializer.Deserialize<List<FoodCourt.WebAPI.Models.ModifierSection>>(request.CustomizationConfig, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        if (sections != null)
+                        {
+                            foreach (var s in sections)
+                            {
+                                menuItem.ModifierSections.Add(s);
+                            }
+                        }
+                    }
+                    catch (System.Exception ex)
+                    {
+                        System.Console.WriteLine("Failed to parse CustomizationConfig: " + ex.Message);
+                    }
+                }
+            }
+
             await _context.SaveChangesAsync();
             return Ok(new { success = true });
         }
@@ -164,7 +232,7 @@ namespace FoodCourt.WebAPI.Controllers
             var vendorId = await GetCurrentVendorId();
             if (vendorId == null) return Unauthorized();
 
-            var menuItem = await _context.MenuItems.FirstOrDefaultAsync(m => m.MenuItemId == id && m.VendorId == vendorId);
+            var menuItem = await _context.MenuItems.Include(m => m.ModifierSections).ThenInclude(s => s.Options).FirstOrDefaultAsync(m => m.MenuItemId == id && m.VendorId == vendorId);
             if (menuItem == null) return NotFound();
 
             _context.MenuItems.Remove(menuItem);
@@ -179,7 +247,7 @@ namespace FoodCourt.WebAPI.Controllers
             var vendorId = await GetCurrentVendorId();
             if (vendorId == null) return Unauthorized();
 
-            var menuItem = await _context.MenuItems.FirstOrDefaultAsync(m => m.MenuItemId == id && m.VendorId == vendorId);
+            var menuItem = await _context.MenuItems.Include(m => m.ModifierSections).ThenInclude(s => s.Options).FirstOrDefaultAsync(m => m.MenuItemId == id && m.VendorId == vendorId);
             if (menuItem == null) return NotFound();
 
             menuItem.IsAvailable = !menuItem.IsAvailable;
@@ -219,5 +287,6 @@ namespace FoodCourt.WebAPI.Controllers
         public int Stock { get; set; }
         public bool IsAvailable { get; set; }
         public IFormFile? Image { get; set; }
+        public string? CustomizationConfig { get; set; }
     }
 }

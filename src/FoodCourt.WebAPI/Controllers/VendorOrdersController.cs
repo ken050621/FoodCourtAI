@@ -87,13 +87,15 @@ namespace FoodCourt.WebAPI.Controllers
                     status = o.Status,
                     created = o.Order!.CreatedAt,
                     time = o.Order.CreatedAt.ToLocalTime().ToString("hh:mm tt"),
-                    total = o.VendorTotal,
-                    tableRef = o.Order.Table != null ? o.Order.Table.TableNumber : "?",
+                    vendorTotal = o.VendorTotal,
+                    tableNumber = o.Order.Table != null ? o.Order.Table.TableNumber : "?",
                     items = o.OrderItems.Select(oi => new
                     {
                         name = oi.MenuItem!.Name,
-                        qty = oi.Quantity,
-                        price = oi.UnitPrice
+                        quantity = oi.Quantity,
+                        subtotal = oi.UnitPrice * oi.Quantity,
+                        notes = oi.Notes,
+                        customizations = oi.Customizations
                     })
                 })
                 .ToListAsync();
@@ -140,8 +142,8 @@ namespace FoodCourt.WebAPI.Controllers
                     orderId = o.OrderId,
                     status = o.Status,
                     time = o.Order!.CreatedAt.ToLocalTime().ToString("hh:mm tt"),
-                    tableRef = o.Order.Table != null ? o.Order.Table.TableNumber : "?",
-                    total = o.VendorTotal
+                    tableNumber = o.Order.Table != null ? o.Order.Table.TableNumber : "?",
+                    vendorTotal = o.VendorTotal
                 })
                 .ToListAsync();
 

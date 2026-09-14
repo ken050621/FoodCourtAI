@@ -40,7 +40,7 @@ const VendorApi = {
     // Menu
     getMenuItems: async function() {
         const resp = await fetch('/api/vendor/menu', { cache: 'no-store' });
-        if (!resp.ok) throw new Error('Failed to fetch menu');
+        if (!resp.ok) throw new Error('Failed to fetch menu items');
         return await resp.json();
     },
     addMenuItem: async function(formData) {
@@ -50,40 +50,41 @@ const VendorApi = {
         });
         if (!resp.ok) {
             const err = await resp.json().catch(() => ({}));
-            throw new Error(err.message || 'Failed to add item');
+            throw new Error(err.message || 'Failed to add menu item');
         }
+        return await resp.json();
     },
     updateMenuItem: async function(id, formData) {
-        const resp = await fetch(/api/vendor/menu/, {
+        const resp = await fetch(`/api/vendor/menu/${id}`, {
             method: 'PUT',
             body: formData
         });
         if (!resp.ok) {
             const err = await resp.json().catch(() => ({}));
-            throw new Error(err.message || 'Failed to update item');
+            throw new Error(err.message || 'Failed to update menu item');
         }
+        return await resp.json();
     },
     toggleMenuItemAvailability: async function(id) {
         const items = await this.getMenuItems();
-        const item = items.find(i => i.id === id);
+        const item = items.find(i => i.id == id);
         if (!item) throw new Error('Item not found');
         
         const form = new FormData();
         form.append('Name', item.name);
-        form.append('Description', item.description || '');
         form.append('Category', item.category);
         form.append('Price', item.price);
         form.append('Stock', item.stock);
         form.append('IsAvailable', (!item.isAvailable).toString());
         
-        const resp = await fetch(/api/vendor/menu/, {
+        const resp = await fetch(`/api/vendor/menu/${id}`, {
             method: 'PUT',
             body: form
         });
         if (!resp.ok) throw new Error('Failed to toggle availability');
     },
     deleteMenuItem: async function(id) {
-        const resp = await fetch(/api/vendor/menu/, { method: 'DELETE' });
+        const resp = await fetch(`/api/vendor/menu/${id}`, { method: 'DELETE' });
         if (!resp.ok) throw new Error('Failed to delete item');
     },
 
@@ -94,12 +95,12 @@ const VendorApi = {
         if (status) params.append('status', status);
         if (sortBy) params.append('sortBy', sortBy);
         
-        const resp = await fetch(/api/vendor/orders?, { cache: 'no-store' });
+        const resp = await fetch(`/api/vendor/orders?${params.toString()}`, { cache: 'no-store' });
         if (!resp.ok) throw new Error('Failed to fetch orders');
         return await resp.json();
     },
     updateOrderStatus: async function(id, newStatus) {
-        const resp = await fetch(/api/vendor/orders//status, {
+        const resp = await fetch(`/api/vendor/orders/${id}/status`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ status: newStatus })
@@ -108,6 +109,23 @@ const VendorApi = {
             const err = await resp.json().catch(() => ({}));
             throw new Error(err.message || 'Failed to update order status');
         }
+    },
+    
+    // Reports
+    getDailyReport: async function(startDate, endDate) {
+        const resp = await fetch(`/api/vendor/reports/daily?startDate=${startDate}&endDate=${endDate}`, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(await resp.text().then(t => { try { return JSON.parse(t).message; } catch { return 'Failed to fetch report'; } }));
+        return await resp.json();
+    },
+    getMonthlyReport: async function(startDate, endDate) {
+        const resp = await fetch(`/api/vendor/reports/monthly?startDate=${startDate}&endDate=${endDate}`, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(await resp.text().then(t => { try { return JSON.parse(t).message; } catch { return 'Failed to fetch report'; } }));
+        return await resp.json();
+    },
+    getTopItemsReport: async function(startDate, endDate) {
+        const resp = await fetch(`/api/vendor/reports/top-items?startDate=${startDate}&endDate=${endDate}`, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(await resp.text().then(t => { try { return JSON.parse(t).message; } catch { return 'Failed to fetch report'; } }));
+        return await resp.json();
     }
 };
 

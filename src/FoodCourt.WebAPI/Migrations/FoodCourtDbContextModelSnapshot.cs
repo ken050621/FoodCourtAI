@@ -103,6 +103,50 @@ namespace FoodCourt.WebAPI.Migrations
                     b.ToTable("MenuItems");
                 });
 
+            modelBuilder.Entity("FoodCourt.WebAPI.Models.ModifierOption", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ModifierSectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModifierSectionId");
+
+                    b.ToTable("ModifierOptions");
+                });
+
+            modelBuilder.Entity("FoodCourt.WebAPI.Models.ModifierSection", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("MenuItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MenuItemId");
+
+                    b.ToTable("ModifierSections");
+                });
+
             modelBuilder.Entity("FoodCourt.WebAPI.Models.Order", b =>
                 {
                     b.Property<int>("OrderId")
@@ -147,8 +191,14 @@ namespace FoodCourt.WebAPI.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("OrderItemId"));
 
+                    b.Property<string>("Customizations")
+                        .HasColumnType("text");
+
                     b.Property<int>("MenuItemId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("integer");
@@ -321,6 +371,28 @@ namespace FoodCourt.WebAPI.Migrations
                     b.Navigation("Vendor");
                 });
 
+            modelBuilder.Entity("FoodCourt.WebAPI.Models.ModifierOption", b =>
+                {
+                    b.HasOne("FoodCourt.WebAPI.Models.ModifierSection", "Section")
+                        .WithMany("Options")
+                        .HasForeignKey("ModifierSectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Section");
+                });
+
+            modelBuilder.Entity("FoodCourt.WebAPI.Models.ModifierSection", b =>
+                {
+                    b.HasOne("FoodCourt.WebAPI.Models.MenuItem", "MenuItem")
+                        .WithMany("ModifierSections")
+                        .HasForeignKey("MenuItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MenuItem");
+                });
+
             modelBuilder.Entity("FoodCourt.WebAPI.Models.Order", b =>
                 {
                     b.HasOne("FoodCourt.WebAPI.Models.Table", "Table")
@@ -383,11 +455,18 @@ namespace FoodCourt.WebAPI.Migrations
 
             modelBuilder.Entity("FoodCourt.WebAPI.Models.MenuItem", b =>
                 {
+                    b.Navigation("ModifierSections");
+
                     b.Navigation("OrderItems");
 
                     b.Navigation("RulesAsAntecedent");
 
                     b.Navigation("RulesAsConsequent");
+                });
+
+            modelBuilder.Entity("FoodCourt.WebAPI.Models.ModifierSection", b =>
+                {
+                    b.Navigation("Options");
                 });
 
             modelBuilder.Entity("FoodCourt.WebAPI.Models.Order", b =>

@@ -54,25 +54,26 @@ document.addEventListener("DOMContentLoaded", async function() {
             document.getElementById('btnModalAddToCart').addEventListener('click', () => {
                 if (currentSelectedItem) {
                     let textNotes = document.getElementById('itemModalNotes').value.trim();
-                    let quickRequests = Array.from(document.querySelectorAll('.quick-request-cb:checked')).map(cb => cb.value);
                     
-                    let combinedNotes = [];
-                    if (quickRequests.length > 0) combinedNotes.push(...quickRequests);
-                    if (textNotes) combinedNotes.push(textNotes);
+                    let selectedMods = [];
+                    document.querySelectorAll('.modifier-radio:checked').forEach(radio => {
+                        selectedMods.push(`${radio.getAttribute('data-section')}: ${radio.value}`);
+                    });
                     
-                    let finalNote = combinedNotes.join(', ');
+                    let customizationsStr = selectedMods.length > 0 ? selectedMods.join(', ') : '';
                     
-                    // Add item multiple times or handle qty efficiently
+                    let finalTitleSuffix = [];
+                    if(customizationsStr) finalTitleSuffix.push(customizationsStr);
+                    if(textNotes) finalTitleSuffix.push(textNotes);
+
                     let cartItem = { ...currentSelectedItem };
-                    if (finalNote) {
-                        cartItem.name = cartItem.name + ` (${finalNote})`;
+                    if (finalTitleSuffix.length > 0) {
+                        cartItem.name = cartItem.name + ` (${finalTitleSuffix.join(' | ')})`;
                     }
                     
-                    // Because cart groups by ID, we might need a unique ID if notes differ. 
-                    // To keep backend happy (needs real menu ID), we let it group, or we fake an ID for local cart.
-                    // But backend API only takes {id, qty}. So notes can't be safely isolated if we change the ID.
-                    // Easiest FYP compromise: Keep the real ID, just append the name for UI. 
-                    // If they order 2 different notes for the same item, it will merge qty. This is acceptable for the constraint.
+                    // We must store notes and customizations on the cart item for the backend
+                    cartItem.notes = textNotes;
+                    cartItem.customizations = customizationsStr;
                     
                     for (let i = 0; i < currentSelectedQty; i++) {
                         CustomerApi.addToCart(cartItem);
@@ -106,54 +107,38 @@ document.addEventListener("DOMContentLoaded", async function() {
             document.getElementById('itemModalPrice').textContent = `RM ${currentSelectedItem.price.toFixed(2)}`;
             const notesField = document.getElementById('itemModalNotes');
             
-            const cat = (currentSelectedItem.category || '').toLowerCase();
-            const name = (currentSelectedItem.name || '').toLowerCase();
-            const isDrink = cat.includes('drink') || cat.includes('beverage');
-            const isDessert = cat.includes('dessert') || cat.includes('ice cream');
-            const isBurger = cat.includes('burger') || name.includes('burger');
-            
             if (notesField) {
                 notesField.value = '';
-                if (isDrink) {
-                    notesField.placeholder = "E.g. Less ice, less sugar...";
-                } else if (isDessert) {
-                    notesField.placeholder = "E.g. Extra toppings, pack separately...";
-                } else if (isBurger) {
-                    notesField.placeholder = "E.g. No mayo, extra pickles, extra cheese...";
-                } else {
-                    notesField.placeholder = "E.g. Separate soup, sauce on side...";
+                notesField.placeholder = "E.g. Separate soup, extra sauce on side...";
+            }
+            
+            const modContainer = document.getElementById('modifiersContainer');
+            if (modContainer) {
+                modContainer.innerHTML = '';
+                if (currentSelectedItem.modifiers && currentSelectedItem.modifiers.length > 0) {
+                    currentSelectedItem.modifiers.forEach((mod, sIdx) => {
+                        let optionsHtml = '';
+                        mod.options.forEach((opt, oIdx) => {
+                            optionsHtml += `
+                                <div class="form-check">
+                                    <input class="form-check-input modifier-radio" type="radio" name="mod_${sIdx}" id="mod_${sIdx}_${oIdx}" value="${opt.name}" data-section="${mod.name}">
+                                    <label class="form-check-label" for="mod_${sIdx}_${oIdx}">${opt.name}</label>
+                                </div>
+                            `;
+                        });
+                        
+                        modContainer.innerHTML += `
+                            <div>
+                                <label class="form-label text-muted small fw-bold mb-2">${mod.name}</label>
+                                <div class="d-flex flex-wrap gap-3">
+                                    ${optionsHtml}
+                                </div>
+                            </div>
+                        `;
+                    });
                 }
             }
-            
-            // Clear quick requests
-            document.querySelectorAll('.quick-request-cb').forEach(cb => cb.checked = false);
-            
-            // Toggle food/drink quick request containers based on category
-            
-            const drinkContainer = document.getElementById('drinkQuickRequests');
-            const foodContainer = document.getElementById('foodQuickRequests');
-            
-            if (drinkContainer && foodContainer) {
-                if (isDrink) {
-                    drinkContainer.classList.remove('d-none');
-                    drinkContainer.classList.add('d-flex');
-                    foodContainer.classList.remove('d-flex');
-                    foodContainer.classList.add('d-none');
-                } else {
-                    foodContainer.classList.remove('d-none');
-                    foodContainer.classList.add('d-flex');
-                    drinkContainer.classList.remove('d-flex');
-                    drinkContainer.classList.add('d-none');
-                }
-            }
-            
-            if (currentSelectedItem.img) {
-                document.getElementById('itemModalImage').src = currentSelectedItem.img;
-                document.getElementById('itemModalImageContainer').classList.remove('d-none');
-            } else {
-                document.getElementById('itemModalImageContainer').classList.add('d-none');
-            }
-            
+
             updateModalDisplay();
             itemModalInstance.show();
         };

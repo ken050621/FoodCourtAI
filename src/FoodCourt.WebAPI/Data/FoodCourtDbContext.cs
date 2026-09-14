@@ -16,6 +16,8 @@ namespace FoodCourt.WebAPI.Data
         public DbSet<Order> Orders { get; set; }
         public DbSet<VendorOrder> VendorOrders { get; set; }
         public DbSet<OrderItem> OrderItems { get; set; }
+        public DbSet<ModifierSection> ModifierSections { get; set; }
+        public DbSet<ModifierOption> ModifierOptions { get; set; }
         public DbSet<AssociationRule> AssociationRules { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

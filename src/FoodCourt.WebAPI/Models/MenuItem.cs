@@ -15,6 +15,7 @@ namespace FoodCourt.WebAPI.Models
         // Navigation properties
         public Vendor? Vendor { get; set; }
         public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
+        public ICollection<ModifierSection> ModifierSections { get; set; } = new List<ModifierSection>();
         
         public ICollection<AssociationRule> RulesAsAntecedent { get; set; } = new List<AssociationRule>();
         public ICollection<AssociationRule> RulesAsConsequent { get; set; } = new List<AssociationRule>();

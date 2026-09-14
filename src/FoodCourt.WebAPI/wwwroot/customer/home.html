@@ -59,38 +59,13 @@
                     <p class="text-muted small" id="itemModalDesc"></p>
                     <h5 class="fw-bold text-accent mb-3" id="itemModalPrice">RM 0.00</h5>
                     
-                    <div class="mb-3">
-                        <label class="form-label text-muted small fw-bold">Quick Requests</label>
-                        <div id="drinkQuickRequests" class="d-none flex-wrap gap-2">
-                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_noice" value="No Ice">
-                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_noice">No Ice</label>
-                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_lessice" value="Less Ice">
-                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_lessice">Less Ice</label>
-                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_nosugar" value="No Sugar">
-                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_nosugar">No Sugar</label>
-                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_lesssugar" value="Less Sugar">
-                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_lesssugar">Less Sugar</label>
-                        </div>
-                        <div id="foodQuickRequests" class="d-none flex-wrap gap-2">
-                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_nospicy" value="No Spicy">
-                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_nospicy">No Spicy</label>
-                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_lessspicy" value="Less Spicy">
-                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_lessspicy">Less Spicy</label>
-                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_noonion" value="No Onion">
-                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_noonion">No Onion</label>
-                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_noveg" value="No Vegetables">
-                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_noveg">No Vegetables</label>
-                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_extrasauce" value="Extra Sauce">
-                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_extrasauce">Extra Sauce</label>
-                            <input type="checkbox" class="btn-check quick-request-cb" id="qr_extrachili" value="Extra Chili">
-                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="qr_extrachili">Extra Chili</label>
-                        </div>
+                    <div id="modifiersContainer" class="mb-3 d-flex flex-column gap-3">
+                        <!-- Dynamic modifiers will be injected here -->
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold">Other Special Request / Notes</label>
                         <textarea class="form-control" id="itemModalNotes" rows="2" placeholder="E.g. Separate soup"></textarea>
-                        <div class="form-text small">Notes are appended to the item name in your cart.</div>
                     </div>
 
                     <div class="d-flex align-items-center justify-content-between mb-2">

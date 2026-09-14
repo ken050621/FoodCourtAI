@@ -34,3 +34,8 @@ Thumbs.db
 .venv/
 .env
 scripts/AprioriEngine/.env
+
+# SQLite
+*.db
+*.db-shm
+*.db-wal

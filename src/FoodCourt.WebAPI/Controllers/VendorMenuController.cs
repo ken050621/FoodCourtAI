@@ -28,6 +28,7 @@ namespace FoodCourt.WebAPI.Controllers
         }
 
         // GET: api/vendor/menu
+        
         [HttpGet]
         public async Task<IActionResult> GetMenu()
         {
@@ -45,7 +46,11 @@ namespace FoodCourt.WebAPI.Controllers
                     category = m.Category,
                     stock = m.StockQuantity,
                     isAvailable = m.IsAvailable,
-                    img = m.ImageUrl
+                    img = m.ImageUrl,
+                    modifiers = m.ModifierSections.Select(s => new {
+                        name = s.Name,
+                        options = s.Options.Select(o => new { name = o.Name })
+                    })
                 })
                 .ToListAsync();
             return Ok(items);
@@ -68,6 +73,25 @@ namespace FoodCourt.WebAPI.Controllers
                 StockQuantity = request.Stock,
                 IsAvailable = request.IsAvailable
             };
+
+            if (!string.IsNullOrWhiteSpace(request.CustomizationConfig))
+            {
+                try
+                {
+                    var sections = System.Text.Json.JsonSerializer.Deserialize<List<FoodCourt.WebAPI.Models.ModifierSection>>(request.CustomizationConfig, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    if (sections != null)
+                    {
+                        foreach (var s in sections)
+                        {
+                            menuItem.ModifierSections.Add(s);
+                        }
+                    }
+                }
+                catch (System.Exception ex)
+                {
+                    System.Console.WriteLine("Failed to parse CustomizationConfig: " + ex.Message);
+                }
+            }
 
             if (request.Image != null)
             {
@@ -92,7 +116,7 @@ namespace FoodCourt.WebAPI.Controllers
             var vendorId = await GetVendorId();
             if (vendorId == null) return Unauthorized(new { message = "Vendor not found" });
 
-            var menuItem = await _context.MenuItems.FirstOrDefaultAsync(m => m.MenuItemId == id && m.VendorId == vendorId);
+            var menuItem = await _context.MenuItems.Include(m => m.ModifierSections).ThenInclude(s => s.Options).FirstOrDefaultAsync(m => m.MenuItemId == id && m.VendorId == vendorId);
             if (menuItem == null) return NotFound();
 
             menuItem.Name = request.Name;
@@ -101,6 +125,30 @@ namespace FoodCourt.WebAPI.Controllers
             menuItem.Price = request.Price;
             menuItem.StockQuantity = request.Stock;
             menuItem.IsAvailable = request.IsAvailable;
+
+            if (request.CustomizationConfig != null)
+            {
+                _context.ModifierSections.RemoveRange(menuItem.ModifierSections);
+                
+                if (!string.IsNullOrWhiteSpace(request.CustomizationConfig))
+                {
+                    try
+                    {
+                        var sections = System.Text.Json.JsonSerializer.Deserialize<List<FoodCourt.WebAPI.Models.ModifierSection>>(request.CustomizationConfig, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        if (sections != null)
+                        {
+                            foreach (var s in sections)
+                            {
+                                menuItem.ModifierSections.Add(s);
+                            }
+                        }
+                    }
+                    catch (System.Exception ex)
+                    {
+                        System.Console.WriteLine("Failed to parse CustomizationConfig: " + ex.Message);
+                    }
+                }
+            }
 
             if (request.Image != null)
             {

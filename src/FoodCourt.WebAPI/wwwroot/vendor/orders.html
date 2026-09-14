@@ -19,10 +19,11 @@
             <div class="sidebar-header d-flex align-items-center">
                 <i class="bi bi-shop text-accent me-2"></i> FoodCourt
             </div>
-            <div class="sidebar-nav">
+                        <div class="sidebar-nav">
                 <a href="/vendor/dashboard.html" class="nav-link"><i class="bi bi-speedometer2"></i> Dashboard</a>
                 <a href="/vendor/menu.html" class="nav-link"><i class="bi bi-card-list"></i> Menu Management</a>
                 <a href="/vendor/orders.html" class="nav-link active"><i class="bi bi-receipt"></i> Orders</a>
+                <a href="/vendor/reports.html" class="nav-link"><i class="bi bi-bar-chart-line"></i> Reports</a>
             </div>
             <div class="sidebar-footer">
                 <!-- Settings Removed per FYP scope -->
@@ -33,47 +34,101 @@
         </nav>
 
         <!-- Main Content -->
-        <main class="main-content" id="ordersBoard">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h4 class="fw-bold m-0">Live Orders</h4>
-                <button class="btn btn-outline-secondary btn-sm px-3" onclick="location.reload()">
-                    <i class="bi bi-arrow-clockwise"></i> Refresh
-                </button>
+                <main class="main-content" id="ordersBoard">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold m-0">Orders</h4>
             </div>
 
-            <div class="row g-3">
-                <!-- Pending Column -->
-                <div class="col-md-4">
-                    <div class="kanban-col">
-                        <div class="kanban-header d-flex justify-content-between">
-                            <span>Pending</span>
-                            <span class="badge bg-warning text-dark rounded-pill" id="badgePending">-</span>
+            <ul class="nav nav-tabs mb-4" id="ordersTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active fw-bold" id="kanban-tab" data-bs-toggle="tab" data-bs-target="#kanban" type="button" role="tab" aria-controls="kanban" aria-selected="true"><i class="bi bi-kanban me-1"></i> Live Board</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link fw-bold" id="list-tab" data-bs-toggle="tab" data-bs-target="#list" type="button" role="tab" aria-controls="list" aria-selected="false"><i class="bi bi-list-ul me-1"></i> All Orders</button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="ordersTabContent">
+                <!-- Kanban Tab -->
+                <div class="tab-pane fade show active" id="kanban" role="tabpanel" aria-labelledby="kanban-tab">
+                    <div class="row g-3">
+                        <!-- Pending Column -->
+                        <div class="col-md-4">
+                            <div class="kanban-col">
+                                <div class="kanban-header d-flex justify-content-between">
+                                    <span>Pending</span>
+                                    <span class="badge bg-warning text-dark rounded-pill" id="badgePending">-</span>
+                                </div>
+                                <div id="colPending">
+                                    <div class="text-center py-4 text-muted small">Loading...</div>
+                                </div>
+                            </div>
                         </div>
-                        <div id="colPending">
-                            <div class="text-center py-4 text-muted small">Loading...</div>
+
+                        <!-- Preparing Column -->
+                        <div class="col-md-4">
+                            <div class="kanban-col">
+                                <div class="kanban-header d-flex justify-content-between">
+                                    <span>Preparing</span>
+                                    <span class="badge bg-info text-dark rounded-pill" id="badgePreparing">-</span>
+                                </div>
+                                <div id="colPreparing"></div>
+                            </div>
+                        </div>
+
+                        <!-- Ready Column -->
+                        <div class="col-md-4">
+                            <div class="kanban-col">
+                                <div class="kanban-header d-flex justify-content-between">
+                                    <span>Ready for Pickup</span>
+                                    <span class="badge bg-success rounded-pill" id="badgeReady">-</span>
+                                </div>
+                                <div id="colReady"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Preparing Column -->
-                <div class="col-md-4">
-                    <div class="kanban-col">
-                        <div class="kanban-header d-flex justify-content-between">
-                            <span>Preparing</span>
-                            <span class="badge bg-info text-dark rounded-pill" id="badgePreparing">-</span>
+                <!-- List Tab -->
+                <div class="tab-pane fade" id="list" role="tabpanel" aria-labelledby="list-tab">
+                    <div class="card shadow-sm border-0 mb-4">
+                        <div class="card-header bg-white p-3 border-bottom d-flex gap-2 align-items-center">
+                            <input type="text" id="orderSearchInput" class="form-control form-control-sm" placeholder="Search Order ID, Table, Item..." style="max-width: 250px;">
+                            <select id="orderStatusSelect" class="form-select form-select-sm" style="max-width: 150px;">
+                                <option value="">All Statuses</option>
+                                <option value="Pending">Pending</option>
+                                <option value="Preparing">Preparing</option>
+                                <option value="Ready">Ready</option>
+                                <option value="Completed">Completed</option>
+                                <option value="Cancelled">Cancelled</option>
+                            </select>
                         </div>
-                        <div id="colPreparing"></div>
-                    </div>
-                </div>
-
-                <!-- Ready Column -->
-                <div class="col-md-4">
-                    <div class="kanban-col">
-                        <div class="kanban-header d-flex justify-content-between">
-                            <span>Ready for Pickup</span>
-                            <span class="badge bg-success rounded-pill" id="badgeReady">-</span>
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table mb-0 align-middle">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th class="ps-4 sortable-list-header" data-sort="id" style="cursor:pointer;">Order ID <i class="bi bi-arrow-down ms-1 small"></i></th>
+                                            <th class="sortable-list-header" data-sort="date" style="cursor:pointer;">Date/Time <i class="bi bi-arrow-down-up ms-1 text-muted small"></i></th>
+                                            <th>Table</th>
+                                            <th>Items</th>
+                                            <th>Total</th>
+                                            <th class="pe-4">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="allOrdersTbody">
+                                        <tr><td colspan="6" class="text-center py-4 text-muted">Loading orders...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
-                        <div id="colReady"></div>
+                        <div class="card-footer bg-white border-top p-3 d-flex justify-content-between align-items-center">
+                            <span class="text-muted small" id="ordersPaginationInfo">Page 1 of 1 (0 total orders)</span>
+                            <div class="btn-group">
+                                <button class="btn btn-sm btn-outline-secondary" id="btnPrevPage" disabled>Previous</button>
+                                <button class="btn btn-sm btn-outline-secondary" id="btnNextPage" disabled>Next</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

@@ -81,7 +81,12 @@ const CustomerApi = {
         const payload = {
             tableNo: tableNo,
             paymentMethod: paymentMethod,
-            items: this.getCart().map(i => ({ id: i.id, qty: i.qty }))
+            items: this.getCart().map(i => ({ 
+                id: i.id, 
+                qty: i.qty,
+                notes: i.notes || "",
+                customizations: i.customizations || ""
+            }))
         };
 
         const res = await fetch('/api/order', {

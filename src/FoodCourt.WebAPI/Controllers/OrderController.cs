@@ -94,7 +94,9 @@ namespace FoodCourt.WebAPI.Controllers
                         MenuItemId = item.MenuItem.MenuItemId,
                         Quantity = item.RequestItem.Qty,
                         UnitPrice = item.MenuItem.Price,
-                        Subtotal = item.MenuItem.Price * item.RequestItem.Qty
+                        Subtotal = item.MenuItem.Price * item.RequestItem.Qty,
+                        Notes = item.RequestItem.Notes,
+                        Customizations = item.RequestItem.Customizations
                     };
                     _context.OrderItems.Add(orderItem);
                 }
@@ -167,6 +169,8 @@ namespace FoodCourt.WebAPI.Controllers
                         name = oi.MenuItem?.Name, 
                         qty = oi.Quantity,
                         price = oi.UnitPrice,
+                        notes = oi.Notes,
+                        customizations = oi.Customizations,
                         subtotal = oi.Subtotal
                     })
                 })
@@ -255,6 +259,8 @@ namespace FoodCourt.WebAPI.Controllers
     {
         public int Id { get; set; }
         public int Qty { get; set; }
+        public string? Notes { get; set; }
+        public string? Customizations { get; set; }
     }
 
     public class UpdateStatusRequest
