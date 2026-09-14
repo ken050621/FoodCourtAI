@@ -1,87 +1,73 @@
-// vendor-api.js
-// Real API client for Vendor portal. Replaces the mock implementation used previously.
-
 const VendorApi = {
-    // Authentication helpers (same as existing auth endpoints)
-    async login(username, password) {
+    // Auth
+    login: async function(username, password) {
         const resp = await fetch('/api/auth/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ username, password })
         });
         if (!resp.ok) {
-            const err = await resp.json();
+            const err = await resp.json().catch(() => ({}));
             throw new Error(err.message || 'Login failed');
         }
-        const data = await resp.json();
-        return data;
+        return await resp.json();
     },
-    async logout() {
+    logout: async function() {
         await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/vendor/login.html';
     },
-    async requireAuth() {
-        const resp = await fetch('/api/auth/me', { method: 'GET' });
+    checkAuth: async function() {
+        const resp = await fetch('/api/auth/me', { method: 'GET', cache: 'no-store' });
         if (!resp.ok) {
-            // Not authenticated at all → go to login
             window.location.href = '/vendor/login.html';
             return null;
         }
         const data = await resp.json();
         if (data.role !== 'Vendor') {
-            if (data.role === 'Admin') {
-                window.location.href = '/admin/dashboard.html';
-            } else {
-                window.location.href = '/';
-            }
+            window.location.href = data.role === 'Admin' ? '/admin/dashboard.html' : '/';
             return null;
         }
         return data;
     },
-    async getDashboardStats() {
-        // Simple stats: total orders, counts by status, today revenue, vendor name
-        const ordersResp = await fetch('/api/vendor/orders');
-        const orders = await ordersResp.json();
-        const totalOrders = orders.length;
-        const pending = orders.filter(o => o.status === 'Pending').length;
-        const preparing = orders.filter(o => o.status === 'Preparing').length;
-        const ready = orders.filter(o => o.status === 'Ready').length;
-        // Revenue: sum of order items prices (requires extra API, simplified as 0)
-        const revenue = 0; // Placeholder, could be computed server-side.
-        const vendorName = 'Vendor'; // Could be fetched from a profile endpoint.
-        return {
-            totalOrders,
-            pendingCount: pending,
-            preparingCount: preparing,
-            readyCount: ready,
-            todayRevenue: revenue,
-            vendorName
-        };
+
+    // Dashboard
+    getDashboardStats: async function() {
+        const resp = await fetch('/api/vendor/orders/dashboard', { cache: 'no-store' });
+        if (!resp.ok) throw new Error('Failed to fetch dashboard stats');
+        return await resp.json();
     },
-    async getMenuItems() {
-        const resp = await fetch('/api/vendor/menu');
+
+    // Menu
+    getMenuItems: async function() {
+        const resp = await fetch('/api/vendor/menu', { cache: 'no-store' });
         if (!resp.ok) throw new Error('Failed to fetch menu');
-        const items = await resp.json();
-        return items;
+        return await resp.json();
     },
-    async addMenuItem(formData) {
+    addMenuItem: async function(formData) {
         const resp = await fetch('/api/vendor/menu', {
             method: 'POST',
             body: formData
         });
-        if (!resp.ok) throw new Error('Failed to add item');
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to add item');
+        }
     },
-    async updateMenuItem(id, formData) {
-        const resp = await fetch(`/api/vendor/menu/${id}`, {
+    updateMenuItem: async function(id, formData) {
+        const resp = await fetch(/api/vendor/menu/, {
             method: 'PUT',
             body: formData
         });
-        if (!resp.ok) throw new Error('Failed to update item');
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to update item');
+        }
     },
-    async toggleMenuItemAvailability(id) {
-        // Fetch current item, toggle isAvailable flag, then update via PUT
+    toggleMenuItemAvailability: async function(id) {
         const items = await this.getMenuItems();
         const item = items.find(i => i.id === id);
         if (!item) throw new Error('Item not found');
+        
         const form = new FormData();
         form.append('Name', item.name);
         form.append('Description', item.description || '');
@@ -89,38 +75,41 @@ const VendorApi = {
         form.append('Price', item.price);
         form.append('Stock', item.stock);
         form.append('IsAvailable', (!item.isAvailable).toString());
-        const resp = await fetch(`/api/vendor/menu/${id}`, {
+        
+        const resp = await fetch(/api/vendor/menu/, {
             method: 'PUT',
             body: form
         });
         if (!resp.ok) throw new Error('Failed to toggle availability');
     },
-    async deleteMenuItem(id) {
-        const resp = await fetch(`/api/vendor/menu/${id}`, { method: 'DELETE' });
+    deleteMenuItem: async function(id) {
+        const resp = await fetch(/api/vendor/menu/, { method: 'DELETE' });
         if (!resp.ok) throw new Error('Failed to delete item');
     },
-    async getOrders() {
-        const resp = await fetch('/api/vendor/orders');
+
+    // Orders
+    getOrders: async function(page = 1, pageSize = 20, search = '', status = '', sortBy = 'id', sortDesc = true) {
+        const params = new URLSearchParams({ page, pageSize, sortDesc });
+        if (search) params.append('search', search);
+        if (status) params.append('status', status);
+        if (sortBy) params.append('sortBy', sortBy);
+        
+        const resp = await fetch(/api/vendor/orders?, { cache: 'no-store' });
         if (!resp.ok) throw new Error('Failed to fetch orders');
-        const orders = await resp.json();
-        // Map to UI-friendly shape using real server values
-        return orders.map(o => ({
-            id: o.id,
-            status: o.status,
-            time: new Date(o.created).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            ref: o.tableRef || `#${o.id}`,
-            total: o.total || 0,
-            items: o.items
-        }));
+        return await resp.json();
     },
-    async updateOrderStatus(id, newStatus) {
-        const resp = await fetch(`/api/vendor/orders/${id}/status`, {
+    updateOrderStatus: async function(id, newStatus) {
+        const resp = await fetch(/api/vendor/orders//status, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ status: newStatus })
         });
-        if (!resp.ok) throw new Error('Failed to update order status');
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to update order status');
+        }
     }
 };
 
 window.MockApi = VendorApi;
+window.VendorApi = VendorApi;

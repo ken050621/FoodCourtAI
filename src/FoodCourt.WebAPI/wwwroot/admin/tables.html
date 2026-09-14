@@ -232,7 +232,16 @@
                 
                 // Re-bind sort functionality for dynamically inserted rows
                 if (window.makeTableSortable) {
-                    window.makeTableSortable(document.getElementById("tablesTable"));
+                    const tableEl = document.getElementById("tablesTable");
+                    window.makeTableSortable(tableEl);
+                    if (!isBackground && !window.initialTableSortDone) {
+                        const idHeader = tableEl.querySelector('thead th:nth-child(1)'); // Table ID column
+                        if (idHeader) {
+                            idHeader.dataset.sortDir = 'desc'; // Force next click to be 'asc'
+                            idHeader.click();
+                        }
+                        window.initialTableSortDone = true;
+                    }
                 }
             } catch (err) {
                 if (!isBackground) {

@@ -41,35 +41,36 @@
                 </button>
             </div>
 
-            <!-- Toolbar -->
-            <div class="pos-card py-2 mb-3 d-flex gap-2">
-                <input type="text" class="form-control form-control-sm" placeholder="Search menu..." style="max-width: 250px;">
-                <select class="form-select form-select-sm" style="max-width: 150px;">
-                    <option>All Categories</option>
-                    <option>Main</option>
-                    <option>Beverage</option>
-                    <option>Dessert</option>
-                </select>
-            </div>
+            <div class="card shadow-sm border-0 mb-4" id="menuContainer">
+                <div class="card-header bg-white p-3 border-bottom d-flex gap-2">
+                    <input type="text" class="form-control form-control-sm" placeholder="Search menu..." style="max-width: 250px;">
+                    <select class="form-select form-select-sm" style="max-width: 150px;">
+                        <option>All Categories</option>
+                        <option>Main</option>
+                        <option>Beverage</option>
+                        <option>Dessert</option>
+                    </select>
+                </div>
 
-            <!-- Table -->
-            <div class="pos-table-wrapper">
-                <table class="table table-sm table-hover align-middle" id="vendorMenuTable">
-                    <thead>
-                        <tr>
-                            <th style="width: 50px;">Img</th>
-                            <th>Item</th>
-                            <th>Category</th>
-                            <th>Price</th>
-                            <th>Stock</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="menuTableBody">
-                        <!-- Filled by JS -->
-                    </tbody>
-                </table>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table mb-0 align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-4" style="width: 50px;">Img</th>
+                                    <th>Item</th>
+                                    <th>Category</th>
+                                    <th>Price</th>
+                                    <th>Status</th>
+                                    <th class="pe-4">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="menuTbody">
+                                <tr><td colspan="6" class="text-center py-4 text-muted">Loading menu items...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
         </main>
     </div>
