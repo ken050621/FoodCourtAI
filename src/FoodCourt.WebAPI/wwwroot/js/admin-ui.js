@@ -316,7 +316,7 @@ const AdminApi = {
     },
 
     getMetrics: async function() {
-        const res = await fetch('/api/admin/dashboard/metrics');
+        const res = await fetch('/api/admin/dashboard/metrics', { cache: 'no-store' });
         if (!res.ok) throw new Error('Failed to fetch metrics');
         return await res.json();
     },
@@ -328,7 +328,7 @@ const AdminApi = {
         if (orderStatus) params.append('orderStatus', orderStatus);
         if (sortBy) params.append('sortBy', sortBy);
         
-        const res = await fetch(`/api/admin/orders?${params.toString()}`);
+        const res = await fetch(`/api/admin/orders?${params.toString()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error('Failed to fetch orders');
         return await res.json();
     },
@@ -385,58 +385,72 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         // Fetch metrics if we are on dashboard
         if (metricVendors) {
-            try {
-                const metrics = await AdminApi.getMetrics();
-                metricVendors.textContent = metrics.totalVendors;
-                document.getElementById("metricTables").textContent = metrics.totalTables;
-                document.getElementById("metricAiRules").textContent = metrics.totalAiRules;
-                document.getElementById("metricRevenue").textContent = "RM " + metrics.totalRevenue.toFixed(2);
-                
-                // Order Overview
-                if (metrics.orderOverview) {
-                    const pendingEl = document.getElementById("overviewPending");
-                    if (pendingEl) pendingEl.textContent = metrics.orderOverview.pending;
+            let isFirstLoad = true;
+            const loadDashboardMetrics = async () => {
+                try {
+                    const metrics = await AdminApi.getMetrics();
+                    metricVendors.textContent = metrics.totalVendors;
+                    document.getElementById("metricTables").textContent = metrics.totalTables;
+                    document.getElementById("metricAiRules").textContent = metrics.totalAiRules;
+                    document.getElementById("metricRevenue").textContent = "RM " + metrics.totalRevenue.toFixed(2);
                     
-                    const preparingEl = document.getElementById("overviewPreparing");
-                    if (preparingEl) preparingEl.textContent = metrics.orderOverview.preparing;
-                    
-                    const readyEl = document.getElementById("overviewReady");
-                    if (readyEl) readyEl.textContent = metrics.orderOverview.ready;
-                    
-                    const completedEl = document.getElementById("overviewCompleted");
-                    if (completedEl) completedEl.textContent = metrics.orderOverview.completed;
-                }
-
-                // Recent Orders
-                const recentOrdersTbody = document.getElementById("recentOrdersTbody");
-                if (recentOrdersTbody && metrics.recentOrders) {
-                    if (metrics.recentOrders.length === 0) {
-                        recentOrdersTbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No recent orders</td></tr>';
-                    } else {
-                        let html = '';
-                        metrics.recentOrders.forEach(o => {
-                            let statusBadge = 'bg-secondary';
-                            if (o.status === 'Preparing') statusBadge = 'bg-info text-dark';
-                            if (o.status === 'Ready') statusBadge = 'bg-success';
-                            if (o.status === 'Completed') statusBadge = 'bg-dark';
-                            
-                            html += `
-                                <tr>
-                                    <td class="fw-bold">#${o.id}</td>
-                                    <td><span class="badge ${statusBadge}">${o.status}</span></td>
-                                    <td>${o.paymentStatus}</td>
-                                    <td class="text-accent fw-bold">RM ${o.total.toFixed(2)}</td>
-                                    <td class="text-muted small">${o.date}</td>
-                                </tr>
-                            `;
-                        });
-                        recentOrdersTbody.innerHTML = html;
+                    // Order Overview
+                    if (metrics.orderOverview) {
+                        const pendingEl = document.getElementById("overviewPending");
+                        if (pendingEl) pendingEl.textContent = metrics.orderOverview.pending;
+                        
+                        const preparingEl = document.getElementById("overviewPreparing");
+                        if (preparingEl) preparingEl.textContent = metrics.orderOverview.preparing;
+                        
+                        const readyEl = document.getElementById("overviewReady");
+                        if (readyEl) readyEl.textContent = metrics.orderOverview.ready;
+                        
+                        const completedEl = document.getElementById("overviewCompleted");
+                        if (completedEl) completedEl.textContent = metrics.orderOverview.completed;
                     }
-                }
 
-            } catch (err) {
-                console.error("Could not load metrics", err);
-            }
+                    // Recent Orders
+                    const recentOrdersTbody = document.getElementById("recentOrdersTbody");
+                    if (recentOrdersTbody && metrics.recentOrders) {
+                        if (metrics.recentOrders.length === 0) {
+                            recentOrdersTbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No recent orders</td></tr>';
+                        } else {
+                            let html = '';
+                            metrics.recentOrders.forEach(o => {
+                                let statusBadge = 'bg-secondary';
+                                if (o.status === 'Preparing') statusBadge = 'bg-info text-dark';
+                                if (o.status === 'Ready') statusBadge = 'bg-success';
+                                if (o.status === 'Completed') statusBadge = 'bg-dark';
+                                
+                                html += `
+                                    <tr>
+                                        <td class="fw-bold">#${o.id}</td>
+                                        <td><span class="badge ${statusBadge}">${o.status}</span></td>
+                                        <td>${o.paymentStatus}</td>
+                                        <td class="text-accent fw-bold">RM ${o.total.toFixed(2)}</td>
+                                        <td class="text-muted small">${o.date}</td>
+                                    </tr>
+                                `;
+                            });
+                            
+                            if (recentOrdersTbody.innerHTML !== html) {
+                                recentOrdersTbody.innerHTML = html;
+                            }
+                        }
+                    }
+
+                } catch (err) {
+                    if (isFirstLoad) {
+                        console.error("Could not load metrics", err);
+                    }
+                } finally {
+                    isFirstLoad = false;
+                }
+            };
+            
+            await loadDashboardMetrics();
+            // Poll every 8 seconds
+            setInterval(loadDashboardMetrics, 8000);
         }
     }
 

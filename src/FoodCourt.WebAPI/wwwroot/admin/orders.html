@@ -91,7 +91,7 @@
                         <table class="table mb-0 align-middle">
                             <thead class="table-light">
                                 <tr>
-                                    <th class="ps-4 cursor-pointer sort-header" data-sort="id" style="cursor: pointer;">Order ID <i class="bi bi-arrow-down-up text-muted ms-1 sort-icon"></i></th>
+                                    <th class="ps-4 cursor-pointer sort-header" data-sort="id" style="cursor: pointer;">Order ID <i class="bi bi-arrow-down ms-1 sort-icon text-accent"></i></th>
                                     <th>Date</th>
                                     <th>Table</th>
                                     <th>Payment</th>
@@ -106,11 +106,11 @@
                         </table>
                     </div>
                 </div>
-                <div class="card-footer bg-white p-3 d-flex justify-content-between align-items-center">
+                <div class="card-footer bg-white d-flex align-items-center justify-content-between p-3">
                     <div class="text-muted small" id="paginationInfo">Showing 0 orders</div>
-                    <div class="d-flex gap-2">
-                        <button id="btnPrevPage" class="btn btn-outline-secondary btn-sm" disabled>Previous</button>
-                        <button id="btnNextPage" class="btn btn-outline-secondary btn-sm" disabled>Next</button>
+                    <div class="btn-group">
+                        <button id="btnPrevPage" class="btn btn-sm btn-outline-secondary" disabled>Previous</button>
+                        <button id="btnNextPage" class="btn btn-sm btn-outline-secondary" disabled>Next</button>
                     </div>
                 </div>
             </div>
@@ -137,8 +137,9 @@
     <script>
         let currentPage = 1;
         const pageSize = 20;
-        let currentSortBy = 'date';
+        let currentSortBy = 'id';
         let currentSortDesc = true;
+        let ordersPollInterval = null;
 
         document.addEventListener("DOMContentLoaded", async () => {
             const user = await AdminApi.checkAuth();
@@ -155,37 +156,65 @@
                 if (filterDropdown) filterDropdown.value = statusFilter;
             }
 
-            await loadOrders();
+            await loadOrders(false);
 
-            let debounceTimer;
-            document.getElementById("searchOrderId").addEventListener("input", () => {
-                clearTimeout(debounceTimer);
-                debounceTimer = setTimeout(() => {
+            // Setup polling (10 seconds)
+            ordersPollInterval = setInterval(() => {
+                loadOrders(true);
+                if (currentViewOrderId !== null) {
+                    viewOrder(currentViewOrderId, true);
+                }
+            }, 10000);
+
+            const btnSearch = document.getElementById("btnSearch");
+            if (btnSearch) {
+                btnSearch.addEventListener("click", () => {
                     currentPage = 1;
-                    loadOrders();
-                }, 300);
+                    loadOrders(false);
+                });
+            }
+
+            document.getElementById("searchOrderId").addEventListener("keypress", (e) => {
+                if (e.key === "Enter") {
+                    currentPage = 1;
+                    loadOrders(false);
+                }
             });
+
+            document.getElementById("searchOrderId").addEventListener("input", window.debounce ? window.debounce(() => {
+                currentPage = 1;
+                loadOrders(false);
+            }, 300) : (() => {
+                let debounceTimer;
+                return () => {
+                    clearTimeout(debounceTimer);
+                    debounceTimer = setTimeout(() => {
+                        currentPage = 1;
+                        loadOrders(false);
+                    }, 300);
+                };
+            })());
 
             document.getElementById("filterPayment").addEventListener("change", () => {
                 currentPage = 1;
-                loadOrders();
+                loadOrders(false);
             });
 
             document.getElementById("filterStatus").addEventListener("change", () => {
                 currentPage = 1;
-                loadOrders();
+                loadOrders(false);
             });
 
             document.getElementById("btnPrevPage").addEventListener("click", () => {
                 if (currentPage > 1) {
                     currentPage--;
-                    loadOrders();
+                    loadOrders(false);
                 }
             });
 
             document.getElementById("btnNextPage").addEventListener("click", () => {
                 currentPage++;
-                loadOrders();
+                loadOrders(false);
             });
 
             document.querySelectorAll(".sort-header").forEach(header => {
@@ -209,14 +238,28 @@
                     }
 
                     currentPage = 1;
-                    loadOrders();
+                    loadOrders(false);
                 });
             });
         });
 
-        async function loadOrders() {
+        // Debounce helper if not globally available
+        if (!window.debounce) {
+            window.debounce = function(func, wait) {
+                let timeout;
+                return function executedFunction(...args) {
+                    const later = () => { clearTimeout(timeout); func(...args); };
+                    clearTimeout(timeout);
+                    timeout = setTimeout(later, wait);
+                };
+            };
+        }
+
+        async function loadOrders(isBackground = false) {
             const tbody = document.getElementById("ordersTbody");
-            tbody.innerHTML = "<tr><td colspan='7' class='text-center py-4'><div class='spinner-border text-accent'></div></td></tr>";
+            if (!isBackground) {
+                tbody.innerHTML = "<tr><td colspan='7' class='text-center py-4'><div class='spinner-border text-accent'></div></td></tr>";
+            }
 
             const search = document.getElementById("searchOrderId").value;
             const payStatus = document.getElementById("filterPayment").value;
@@ -227,7 +270,9 @@
                 const { data, pagination } = res;
 
                 if (data.length === 0) {
-                    tbody.innerHTML = "<tr><td colspan='7' class='text-center py-4 text-muted'>No orders found.</td></tr>";
+                    if (!isBackground || tbody.innerHTML.includes("Loading") || tbody.innerHTML.includes("spinner")) {
+                        tbody.innerHTML = "<tr><td colspan='7' class='text-center py-4 text-muted'>No orders found.</td></tr>";
+                    }
                 } else {
                     let html = "";
                     data.forEach(o => {
@@ -250,7 +295,16 @@
                             </tr>
                         `;
                     });
-                    tbody.innerHTML = html;
+                    
+                    // Prevent DOM layout thrashing if background update and content is the same
+                    if (isBackground) {
+                        // Quick check if html changed to avoid resetting hover states unnecessarily
+                        if (tbody.innerHTML !== html) {
+                            tbody.innerHTML = html;
+                        }
+                    } else {
+                        tbody.innerHTML = html;
+                    }
                 }
 
                 document.getElementById("paginationInfo").textContent = `Page ${pagination.page} of ${pagination.totalPages} (${pagination.totalItems} total orders)`;
@@ -259,15 +313,37 @@
                 currentPage = pagination.page;
 
             } catch (err) {
-                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-danger">Error: ${err.message}</td></tr>`;
+                if (!isBackground) {
+                    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-danger">Error: ${err.message}</td></tr>`;
+                }
             }
         }
 
-        async function viewOrder(id) {
-            const modal = new bootstrap.Modal(document.getElementById("orderDetailsModal"));
+        let currentViewOrderId = null;
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const modalEl = document.getElementById("orderDetailsModal");
+            if (modalEl) {
+                modalEl.addEventListener("hidden.bs.modal", () => {
+                    currentViewOrderId = null;
+                });
+            }
+        });
+
+        async function viewOrder(id, isBackground = false) {
+            currentViewOrderId = id;
             const content = document.getElementById("orderDetailsContent");
-            content.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-accent"></div></div>';
-            modal.show();
+            
+            if (!isBackground) {
+                const modalEl = document.getElementById("orderDetailsModal");
+                // Get or create modal instance safely
+                let modal = bootstrap.Modal.getInstance(modalEl);
+                if (!modal) {
+                    modal = new bootstrap.Modal(modalEl);
+                }
+                content.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-accent"></div></div>';
+                modal.show();
+            }
 
             try {
                 const order = await AdminApi.getOrderDetails(id);
@@ -303,7 +379,7 @@
                     `;
                 });
 
-                content.innerHTML = `
+                const newHtml = `
                     <div class="row mb-4">
                         <div class="col-sm-6">
                             <h4 class="fw-bold mb-1">Order #${order.id}</h4>
@@ -325,8 +401,18 @@
                         <h4 class="mb-0 text-accent fw-bold">RM ${order.total.toFixed(2)}</h4>
                     </div>
                 `;
+                
+                if (isBackground) {
+                    if (content.innerHTML !== newHtml) {
+                        content.innerHTML = newHtml;
+                    }
+                } else {
+                    content.innerHTML = newHtml;
+                }
             } catch (err) {
-                content.innerHTML = `<div class="alert alert-danger">${err.message}</div>`;
+                if (!isBackground) {
+                    content.innerHTML = `<div class="alert alert-danger">${err.message}</div>`;
+                }
             }
         }
     </script>

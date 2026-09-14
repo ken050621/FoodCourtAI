@@ -178,31 +178,34 @@
             tableModalInstance = new bootstrap.Modal(document.getElementById('tableModal'));
             qrViewModalInstance = new bootstrap.Modal(document.getElementById('qrViewModal'));
             
-            await loadTables();
+            await loadTables(false);
+            setInterval(() => loadTables(true), 10000);
             
             document.getElementById("tableForm").addEventListener("submit", executeSaveTable);
             document.getElementById("btnExecuteDelete").addEventListener("click", confirmAndExecuteDelete);
         });
 
-        async function loadTables() {
+        async function loadTables(isBackground = false) {
             try {
                 const tables = await AdminApi.getTables();
                 const tbody = document.getElementById("tablesTbody");
-                tbody.innerHTML = '';
                 
                 if (tables.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No tables found.</td></tr>';
+                    if (!isBackground || tbody.innerHTML === '') {
+                        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No tables found.</td></tr>';
+                    }
                     return;
                 }
                 
+                let html = '';
                 tables.forEach(t => {
                     const isActive = t.isActive !== false;
                     const statusBadge = isActive
                         ? '<span class="badge bg-success bg-opacity-10 text-success">Active</span>' 
                         : '<span class="badge bg-secondary bg-opacity-10 text-secondary">Inactive</span>';
                         
-                    const row = document.createElement('tr');
-                    row.innerHTML = `
+                    html += `
+                        <tr>
                         <td class="fw-bold text-secondary">#${t.id}</td>
                         <td class="fw-bold">${t.tableNumber}</td>
                         <td>${statusBadge}</td>
@@ -215,16 +218,26 @@
                             <button class="btn btn-sm btn-light me-1" onclick="openEditTableModal(${t.id}, '${t.tableNumber}', ${isActive})"><i class="bi bi-pencil"></i></button>
                             <button class="btn btn-sm btn-light text-danger" onclick="executeDeleteTable(${t.id}, '${t.tableNumber}')"><i class="bi bi-trash"></i></button>
                         </td>
+                        </tr>
                     `;
-                    tbody.appendChild(row);
                 });
+                
+                if (isBackground) {
+                    if (tbody.innerHTML !== html) {
+                        tbody.innerHTML = html;
+                    }
+                } else {
+                    tbody.innerHTML = html;
+                }
                 
                 // Re-bind sort functionality for dynamically inserted rows
                 if (window.makeTableSortable) {
                     window.makeTableSortable(document.getElementById("tablesTable"));
                 }
             } catch (err) {
-                document.getElementById("tablesTbody").innerHTML = `<tr><td colspan="5" class="text-center text-danger py-4">Error loading tables.</td></tr>`;
+                if (!isBackground) {
+                    document.getElementById("tablesTbody").innerHTML = `<tr><td colspan="5" class="text-center text-danger py-4">Error loading tables.</td></tr>`;
+                }
             }
         }
 

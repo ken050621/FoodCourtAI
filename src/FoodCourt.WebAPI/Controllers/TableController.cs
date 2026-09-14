@@ -29,7 +29,7 @@ namespace FoodCourt.WebAPI.Controllers
                     qrCodeImage = t.QRCodeImage,
                     isActive = t.IsActive
                 })
-                .OrderBy(t => t.tableNumber)
+                .OrderBy(t => t.id)
                 .ToListAsync();
             return Ok(tables);
         }
