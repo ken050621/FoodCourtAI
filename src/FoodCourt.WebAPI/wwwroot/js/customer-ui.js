@@ -509,10 +509,44 @@ document.addEventListener("DOMContentLoaded", async function() {
             trackingInfo.innerHTML = ''; // Clear once before rendering all
 
             orders.forEach(order => {
+                let computedStatus = "Pending";
+                if (order.vendorOrders && order.vendorOrders.length > 0) {
+                    if (order.vendorOrders.some(vo => vo.status === "Pending")) {
+                        computedStatus = "Pending";
+                    } else if (order.vendorOrders.some(vo => vo.status === "Preparing")) {
+                        computedStatus = "Preparing";
+                    } else if (order.vendorOrders.some(vo => vo.status === "Ready")) {
+                        computedStatus = "Ready";
+                    } else if (order.vendorOrders.every(vo => vo.status === "Completed")) {
+                        computedStatus = "Completed";
+                    }
+                }
+
                 let pct = 10;
                 let msg = "Order placed, waiting for vendor.";
-                if (order.status === "Preparing") { pct = 50; msg = "Vendor is preparing your food."; }
-                if (order.status === "Ready") { pct = 100; msg = "Food is ready for pickup!"; }
+                let overallColor = "bg-primary";
+                
+                if (order.vendorOrders && order.vendorOrders.length > 1) {
+                    const hasPending = order.vendorOrders.some(vo => vo.status === "Pending");
+                    const hasReadyOrCompleted = order.vendorOrders.some(vo => vo.status === "Ready" || vo.status === "Completed");
+                    if (hasPending && hasReadyOrCompleted) {
+                        msg = "Waiting for remaining vendors.";
+                    }
+                }
+                
+                if (computedStatus === "Preparing") { 
+                    pct = 50; 
+                    msg = "Vendor is preparing your food.";
+                    overallColor = "bg-warning text-dark";
+                } else if (computedStatus === "Ready") { 
+                    pct = 100; 
+                    msg = "Food is ready for pickup!"; 
+                    overallColor = "bg-success";
+                } else if (computedStatus === "Completed") {
+                    pct = 100;
+                    msg = "Completed / Handed Over";
+                    overallColor = "bg-secondary";
+                }
                 
                 let dateStr = new Date(order.createdAt).toLocaleString();
 
@@ -536,13 +570,25 @@ document.addEventListener("DOMContentLoaded", async function() {
                         </div>
                     `}).join('');
                     
-                    let vStatusBadge = 'bg-secondary';
-                    if (vo.status === 'Preparing') vStatusBadge = 'bg-info text-dark';
-                    if (vo.status === 'Ready') vStatusBadge = 'bg-success';
-                    
+                    let vStatusBadge = 'bg-primary';
                     let vPct = 10;
-                    if (vo.status === "Preparing") vPct = 50;
-                    if (vo.status === "Ready") vPct = 100;
+                    let vColor = 'bg-primary';
+                    
+                    if (vo.status === 'Preparing') {
+                        vStatusBadge = 'bg-warning text-dark';
+                        vPct = 50;
+                        vColor = 'bg-warning';
+                    }
+                    if (vo.status === 'Ready') {
+                        vStatusBadge = 'bg-success';
+                        vPct = 100;
+                        vColor = 'bg-success';
+                    }
+                    if (vo.status === 'Completed') {
+                        vStatusBadge = 'bg-secondary';
+                        vPct = 100;
+                        vColor = 'bg-secondary';
+                    }
 
                     return `
                         <div class="border rounded p-3 mb-3 bg-light">
@@ -551,7 +597,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                                 <span class="badge ${vStatusBadge}">${vo.status}</span>
                             </div>
                             <div class="progress mb-3" style="height: 5px;">
-                                <div class="progress-bar bg-accent ${vPct<100?'progress-bar-animated progress-bar-striped':''}" role="progressbar" style="width: ${vPct}%"></div>
+                                <div class="progress-bar ${vColor} ${vPct<100?'progress-bar-animated progress-bar-striped':''}" role="progressbar" style="width: ${vPct}%"></div>
                             </div>
                             ${itemsHtml}
                         </div>
@@ -569,7 +615,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                     </div>
                     
                     <div class="progress mb-4" style="height: 8px;">
-                        <div class="progress-bar bg-accent ${pct<100?'progress-bar-animated progress-bar-striped':''}" role="progressbar" style="width: ${pct}%"></div>
+                        <div class="progress-bar ${overallColor} ${pct<100?'progress-bar-animated progress-bar-striped':''}" role="progressbar" style="width: ${pct}%"></div>
                     </div>
 
                     <div class="card border-0 shadow-sm mb-4">

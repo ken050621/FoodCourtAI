@@ -706,7 +706,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const tbody = document.getElementById("allOrdersTbody");
                 
                 if (result.data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">No orders found</td></tr>';
+                    const emptyHtml = '<tr><td colspan="6" class="text-center py-4 text-muted">No orders found</td></tr>';
+                    if (tbody.innerHTML !== emptyHtml) tbody.innerHTML = emptyHtml;
                 } else {
                     let html = '';
                     result.data.forEach(o => {
@@ -741,7 +742,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                     if (tbody.innerHTML !== html) tbody.innerHTML = html;
                 }
                 
-                document.getElementById("ordersPaginationInfo").textContent = `Page ${result.page} of ${result.totalPages || 1} (${result.totalItems} total orders)`;
+                const pagText = `Page ${result.page} of ${result.totalPages || 1} (${result.totalItems} total orders)`;
+                if (document.getElementById("ordersPaginationInfo").textContent !== pagText) {
+                    document.getElementById("ordersPaginationInfo").textContent = pagText;
+                }
                 document.getElementById("btnPrevPage").disabled = result.page <= 1;
                 document.getElementById("btnNextPage").disabled = result.page >= (result.totalPages || 1);
                 
@@ -781,13 +785,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         // Remove old manual refresh code, replace with active tab polling
         setInterval(() => {
-            const isListActive = document.getElementById("list").classList.contains("active");
-            if (isListActive) {
-                loadListOrders(true);
-            } else {
-                loadKanbanOrders(true);
-            }
-        }, 8000);
+            loadKanbanOrders(true);
+            loadListOrders(true);
+        }, 2000);
         
         // Handle incoming dashboard link with status
         const urlParams = new URLSearchParams(window.location.search);
