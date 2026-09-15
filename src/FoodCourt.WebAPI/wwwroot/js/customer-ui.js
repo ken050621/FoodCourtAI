@@ -56,12 +56,7 @@ document.addEventListener("DOMContentLoaded", async function() {
             
             document.getElementById('itemModalQtyPlus').addEventListener('click', () => {
                 if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
-                    let currentInCart = 0;
-                    const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
-                    currentInCart = existingCart.filter(i => i.id === currentSelectedItem.id).reduce((sum, i) => sum + i.qty, 0);
-                    
-                    const availableStock = currentSelectedItem.stock - currentInCart;
-                    if (currentSelectedQty < availableStock) {
+                    if (currentSelectedQty < currentSelectedItem.stock) {
                         currentSelectedQty++;
                     }
                 } else {
@@ -72,9 +67,16 @@ document.addEventListener("DOMContentLoaded", async function() {
             
             document.getElementById('btnModalAddToCart').addEventListener('click', () => {
                 if (currentSelectedItem) {
-                    if (typeof currentSelectedItem.stock === 'number' && currentSelectedQty > currentSelectedItem.stock) {
-                        alert(`Cannot add to cart. Only ${currentSelectedItem.stock} available.`);
-                        return;
+                    if (typeof currentSelectedItem.stock === 'number') {
+                        let currentInCart = 0;
+                        const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
+                        currentInCart = existingCart.filter(i => i.id === currentSelectedItem.id).reduce((sum, i) => sum + i.qty, 0);
+                        const availableStock = currentSelectedItem.stock - currentInCart;
+                        
+                        if (currentSelectedQty > availableStock) {
+                            alert(`Cannot add to cart. You already have ${currentInCart} in your cart, and only ${currentSelectedItem.stock} are available total.`);
+                            return;
+                        }
                     }
                     let textNotes = document.getElementById('itemModalNotes').value.trim();
                     
@@ -121,45 +123,26 @@ document.addEventListener("DOMContentLoaded", async function() {
             const stockWarning = document.getElementById('stockWarning');
             
             if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
-                let currentInCart = 0;
-                const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
-                // Sum up all cart items that correspond to this item.id
-                currentInCart = existingCart.filter(i => i.id === currentSelectedItem.id).reduce((sum, i) => sum + i.qty, 0);
-                
-                const availableStock = currentSelectedItem.stock - currentInCart;
-                
-                if (availableStock <= 0) {
-                    currentSelectedQty = 0;
+                if (currentSelectedQty >= currentSelectedItem.stock) {
+                    currentSelectedQty = Math.max(0, currentSelectedItem.stock); // Cap it
                     btnPlus.disabled = true;
-                    btnMinus.disabled = true;
-                    btnAdd.disabled = true;
-                    if (stockWarning) {
-                        stockWarning.textContent = `Out of stock (You have ${currentInCart} in cart)`;
-                        stockWarning.classList.remove('d-none');
-                    }
                 } else {
-                    btnAdd.disabled = false;
-                    btnMinus.disabled = currentSelectedQty <= 1;
-                    
-                    if (currentSelectedQty >= availableStock) {
-                        currentSelectedQty = availableStock; // Cap it
-                        btnPlus.disabled = true;
-                        if (stockWarning) {
-                            stockWarning.textContent = `Only ${availableStock} more available`;
-                            stockWarning.classList.remove('d-none');
-                        }
-                    } else {
-                        btnPlus.disabled = false;
-                        if (stockWarning) {
-                            stockWarning.classList.add('d-none');
-                        }
-                    }
+                    btnPlus.disabled = false;
+                }
+                
+                const remaining = Math.max(0, currentSelectedItem.stock - currentSelectedQty);
+                btnMinus.disabled = currentSelectedQty <= 1;
+                btnAdd.disabled = currentSelectedQty <= 0;
+                
+                if (stockWarning) {
+                    stockWarning.textContent = `${remaining} available`;
+                    stockWarning.className = 'text-muted small fw-bold me-3';
                 }
             } else {
                 btnPlus.disabled = false;
                 btnMinus.disabled = currentSelectedQty <= 1;
                 btnAdd.disabled = false;
-                if (stockWarning) stockWarning.classList.add('d-none');
+                if (stockWarning) stockWarning.className = 'd-none';
             }
 
             document.getElementById('itemModalQty').textContent = currentSelectedQty;
@@ -236,7 +219,7 @@ document.addEventListener("DOMContentLoaded", async function() {
         };
 
         const renderUnifiedMenu = (vendorsData, searchQuery = '') => {
-            unifiedMenuContainer.innerHTML = '';
+            let finalHtml = '';
             let hasResults = false;
             
             const term = searchQuery.toLowerCase();
@@ -253,7 +236,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                 hasResults = true;
 
                 // Vendor Header
-                unifiedMenuContainer.innerHTML += `
+                finalHtml += `
                     <div class="d-flex align-items-center mb-3 mt-4 pt-3 border-top">
                         <h4 class="fw-bold mb-0">${v.name}</h4>
                     </div>
@@ -282,11 +265,14 @@ document.addEventListener("DOMContentLoaded", async function() {
                     `;
                 });
                 menuHtml += '</div>';
-                unifiedMenuContainer.innerHTML += menuHtml;
+                finalHtml += menuHtml;
             });
             
             if (!hasResults) {
-                unifiedMenuContainer.innerHTML = '<div class="text-center text-muted py-5">No matching food or vendors found.</div>';
+                finalHtml = '<div class="text-center text-muted py-5">No matching food or vendors found.</div>';
+            }
+            if (unifiedMenuContainer.innerHTML !== finalHtml) {
+                unifiedMenuContainer.innerHTML = finalHtml;
             }
         };
 
@@ -294,24 +280,42 @@ document.addEventListener("DOMContentLoaded", async function() {
         window.openItemModal = openItemModal;
 
         // Fetch data
-        const vendors = await CustomerApi.getVendors();
+        const loadMenuData = async () => {
+            const vendorsList = await CustomerApi.getVendors();
+            let newData = [];
+            let newAllItems = [];
+            for (let v of vendorsList) {
+                const menu = await CustomerApi.getMenu(v.id);
+                newData.push({ ...v, menu: menu });
+                newAllItems = newAllItems.concat(menu);
+            }
+            fullData = newData;
+            allFoodItems = newAllItems;
+            
+            if (currentSelectedItem) {
+                const freshItem = allFoodItems.find(i => i.id === currentSelectedItem.id);
+                if (freshItem) {
+                    currentSelectedItem.stock = freshItem.stock;
+                    currentSelectedItem.isAvailable = freshItem.isAvailable;
+                }
+            }
+            
+            const searchVal = searchInput ? searchInput.value : '';
+            renderUnifiedMenu(fullData, searchVal);
+        };
+
         let fullData = [];
         
-        for (let v of vendors) {
-            const menu = await CustomerApi.getMenu(v.id);
-            fullData.push({ ...v, menu: menu });
-            allFoodItems = allFoodItems.concat(menu);
-        }
-        
-        // Setup Search
+        // Initial setup
         const searchInput = document.getElementById("globalSearchInput");
         if (searchInput) {
             searchInput.addEventListener("input", (e) => {
                 renderUnifiedMenu(fullData, e.target.value);
             });
         }
-
-        renderUnifiedMenu(fullData);
+        
+        await loadMenuData();
+        setInterval(loadMenuData, 2000);
 
         // Recommendations
         const recSection = document.getElementById("recommendationSection");
@@ -371,6 +375,16 @@ document.addEventListener("DOMContentLoaded", async function() {
                     extraHtml += `<div class="small text-muted fst-italic">Notes: ${item.notes}</div>`;
                 }
                 
+                if (typeof item.stock === 'number') {
+                    const combinedQty = cart.filter(i => i.id === item.id).reduce((sum, i) => sum + i.qty, 0);
+                    const remainingStock = item.stock - combinedQty;
+                    if (remainingStock <= 0) {
+                        extraHtml += `<div class="small text-danger fw-bold mt-1">Out of stock (You have ${item.stock} in cart)</div>`;
+                    } else {
+                        extraHtml += `<div class="small text-muted mt-1">${remainingStock} available</div>`;
+                    }
+                }
+                
                 const dataId = item.cartItemId ? item.cartItemId : String(item.id);
                 
                 cartContainer.innerHTML += `
@@ -405,7 +419,30 @@ document.addEventListener("DOMContentLoaded", async function() {
             }
             if (e.target.classList.contains('btn-plus')) {
                 let idAttr = e.target.getAttribute('data-id');
-                CustomerApi.updateCartQty(idAttr, 1);
+                let success = CustomerApi.updateCartQty(idAttr, 1);
+                if (success === false) {
+                    let container = document.getElementById('toast-container');
+                    if (!container) {
+                        container = document.createElement('div');
+                        container.id = 'toast-container';
+                        container.className = 'position-fixed bottom-0 end-0 p-3';
+                        container.style.zIndex = '1100';
+                        document.body.appendChild(container);
+                    }
+                    const toastHtml = `
+                        <div class="toast align-items-center text-bg-danger border-0 show" role="alert">
+                            <div class="d-flex">
+                                <div class="toast-body fw-bold">No more stock available.</div>
+                                <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="this.parentElement.parentElement.remove()"></button>
+                            </div>
+                        </div>
+                    `;
+                    const temp = document.createElement('div');
+                    temp.innerHTML = toastHtml;
+                    const toastEl = temp.firstElementChild;
+                    container.appendChild(toastEl);
+                    setTimeout(() => { if (toastEl.parentElement) toastEl.remove(); }, 3000);
+                }
                 renderCart(); updateCartBadge();
             }
         });

@@ -377,7 +377,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             document.getElementById("itemCategory").value = item.category;
             document.getElementById("itemDesc").value = item.description || '';
             document.getElementById("itemPrice").value = item.price;
-            document.getElementById("itemStock").value = item.stock || 10;
+            document.getElementById("itemStock").value = (item.stock ?? item.stockQuantity ?? 10);
             
             updateImagePreview(null);
             if(fileInput) fileInput.value = '';
@@ -442,7 +442,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 });
 
                 if (filtered.length === 0) {
-                    const emptyHtml = '<tr><td colspan="6" class="text-center text-muted py-4">No menu items found</td></tr>';
+                    const emptyHtml = '<tr><td colspan="7" class="text-center text-muted py-4">No menu items found</td></tr>';
                     if (tbody.innerHTML !== emptyHtml) tbody.innerHTML = emptyHtml;
                 } else {
                     let html = '';
@@ -462,6 +462,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                                 </td>
                                 <td><span class="badge bg-light text-dark border">${item.category}</span></td>
                                 <td class="fw-bold text-accent">RM ${item.price.toFixed(2)}</td>
+                                <td>${(item.stock ?? item.stockQuantity ?? 0)}</td>
                                 <td>${statusBadge}</td>
                                 <td class="pe-4">
                                     <button class="btn btn-sm btn-outline-secondary me-1 toggle-avail-btn" data-id="${item.id}" title="Toggle Availability">
