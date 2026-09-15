@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +13,94 @@ namespace FoodCourt.WebAPI.Controllers
     [Route("api/[controller]")]
     public class AuthController : ControllerBase
     {
+        [Authorize(Roles = "Admin")]
+        [HttpGet("admins")]
+        public async Task<IActionResult> GetAdmins()
+        {
+            var admins = await _context.SystemUsers
+                .Where(u => u.Role == "Admin")
+                .Select(u => new
+                {
+                    u.UserId,
+                    u.Username,
+                    u.Role,
+                    u.CreatedAt
+                })
+                .ToListAsync();
+            return Ok(admins);
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpPost("create-admin")]
+        public async Task<IActionResult> CreateAdmin([FromBody] LoginRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+                return BadRequest(new { message = "Username and password are required." });
+
+            var existing = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username.ToLower() == request.Username.ToLower());
+            if (existing != null)
+                return BadRequest(new { message = "Username already exists." });
+
+            var newAdmin = new SystemUser
+            {
+                Username = request.Username,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
+                Role = "Admin"
+            };
+
+            _context.SystemUsers.Add(newAdmin);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "Admin account created successfully.", username = newAdmin.Username });
+        }
+
+
+        [Authorize(Roles = "Admin")]
+        [HttpPut("admins/{id}")]
+        public async Task<IActionResult> EditAdmin(int id, [FromBody] LoginRequest request)
+        {
+            var admin = await _context.SystemUsers.FirstOrDefaultAsync(u => u.UserId == id && u.Role == "Admin");
+            if (admin == null) return NotFound(new { message = "Admin not found." });
+
+            if (string.IsNullOrWhiteSpace(request.Username))
+                return BadRequest(new { message = "Username cannot be empty." });
+
+            var trimmedUsername = request.Username.Trim();
+            
+            // Case-insensitive uniqueness check, excluding self
+            var existing = await _context.SystemUsers.FirstOrDefaultAsync(u => 
+                u.Username.ToLower() == trimmedUsername.ToLower() && u.UserId != id);
+            
+            if (existing != null)
+                return BadRequest(new { message = "Username already exists." });
+
+            admin.Username = trimmedUsername;
+
+            if (!string.IsNullOrWhiteSpace(request.Password))
+            {
+                admin.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
+            }
+
+            await _context.SaveChangesAsync();
+            return Ok(new { message = "Admin updated successfully.", username = admin.Username });
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpDelete("admins/{id}")]
+        public async Task<IActionResult> DeleteAdmin(int id)
+        {
+            var admin = await _context.SystemUsers.FirstOrDefaultAsync(u => u.UserId == id && u.Role == "Admin");
+            if (admin == null) return NotFound(new { message = "Admin not found." });
+
+            // Prevent deleting the very last admin? Not strictly required by prompt, but good practice.
+            var adminCount = await _context.SystemUsers.CountAsync(u => u.Role == "Admin");
+            if (adminCount <= 1) return BadRequest(new { message = "Cannot delete the last admin account." });
+
+            _context.SystemUsers.Remove(admin);
+            await _context.SaveChangesAsync();
+            return Ok(new { message = "Admin deleted successfully." });
+        }
+
         private readonly FoodCourtDbContext _context;
 
         public AuthController(FoodCourtDbContext context)

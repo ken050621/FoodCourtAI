@@ -39,6 +39,14 @@ document.addEventListener("DOMContentLoaded", async function() {
         if (modalEl) {
             itemModalInstance = new bootstrap.Modal(modalEl);
             
+            const notesField = document.getElementById('itemModalNotes');
+            const charCounter = document.getElementById('notesCharCounter');
+            if (notesField && charCounter) {
+                notesField.addEventListener('input', () => {
+                    charCounter.textContent = `${notesField.value.length} / 250`;
+                });
+            }
+            
             document.getElementById('itemModalQtyMinus').addEventListener('click', () => {
                 if (currentSelectedQty > 1) {
                     currentSelectedQty--;
@@ -47,12 +55,27 @@ document.addEventListener("DOMContentLoaded", async function() {
             });
             
             document.getElementById('itemModalQtyPlus').addEventListener('click', () => {
-                currentSelectedQty++;
+                if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
+                    let currentInCart = 0;
+                    const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
+                    currentInCart = existingCart.filter(i => i.id === currentSelectedItem.id).reduce((sum, i) => sum + i.qty, 0);
+                    
+                    const availableStock = currentSelectedItem.stock - currentInCart;
+                    if (currentSelectedQty < availableStock) {
+                        currentSelectedQty++;
+                    }
+                } else {
+                    currentSelectedQty++;
+                }
                 updateModalDisplay();
             });
             
             document.getElementById('btnModalAddToCart').addEventListener('click', () => {
                 if (currentSelectedItem) {
+                    if (typeof currentSelectedItem.stock === 'number' && currentSelectedQty > currentSelectedItem.stock) {
+                        alert(`Cannot add to cart. Only ${currentSelectedItem.stock} available.`);
+                        return;
+                    }
                     let textNotes = document.getElementById('itemModalNotes').value.trim();
                     
                     let selectedMods = [];
@@ -92,16 +115,68 @@ document.addEventListener("DOMContentLoaded", async function() {
         }
 
         const updateModalDisplay = () => {
+            const btnPlus = document.getElementById('itemModalQtyPlus');
+            const btnMinus = document.getElementById('itemModalQtyMinus');
+            const btnAdd = document.getElementById('btnModalAddToCart');
+            const stockWarning = document.getElementById('stockWarning');
+            
+            if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
+                let currentInCart = 0;
+                const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
+                // Sum up all cart items that correspond to this item.id
+                currentInCart = existingCart.filter(i => i.id === currentSelectedItem.id).reduce((sum, i) => sum + i.qty, 0);
+                
+                const availableStock = currentSelectedItem.stock - currentInCart;
+                
+                if (availableStock <= 0) {
+                    currentSelectedQty = 0;
+                    btnPlus.disabled = true;
+                    btnMinus.disabled = true;
+                    btnAdd.disabled = true;
+                    if (stockWarning) {
+                        stockWarning.textContent = `Out of stock (You have ${currentInCart} in cart)`;
+                        stockWarning.classList.remove('d-none');
+                    }
+                } else {
+                    btnAdd.disabled = false;
+                    btnMinus.disabled = currentSelectedQty <= 1;
+                    
+                    if (currentSelectedQty >= availableStock) {
+                        currentSelectedQty = availableStock; // Cap it
+                        btnPlus.disabled = true;
+                        if (stockWarning) {
+                            stockWarning.textContent = `Only ${availableStock} more available`;
+                            stockWarning.classList.remove('d-none');
+                        }
+                    } else {
+                        btnPlus.disabled = false;
+                        if (stockWarning) {
+                            stockWarning.classList.add('d-none');
+                        }
+                    }
+                }
+            } else {
+                btnPlus.disabled = false;
+                btnMinus.disabled = currentSelectedQty <= 1;
+                btnAdd.disabled = false;
+                if (stockWarning) stockWarning.classList.add('d-none');
+            }
+
             document.getElementById('itemModalQty').textContent = currentSelectedQty;
             const total = (currentSelectedItem.price * currentSelectedQty).toFixed(2);
             document.getElementById('itemModalTotal').textContent = `RM ${total}`;
         };
 
         const openItemModal = (id) => {
+            console.log("openItemModal called with id: " + id);
             currentSelectedItem = allFoodItems.find(i => i.id === id);
-            if (!currentSelectedItem) return;
+            if (!currentSelectedItem) { console.log("currentSelectedItem not found"); return; }
+            console.log("currentSelectedItem found: " + currentSelectedItem.name);
             
             currentSelectedQty = 1;
+            if (typeof currentSelectedItem.stock === 'number' && currentSelectedItem.stock === 0) {
+                currentSelectedQty = 0;
+            }
             document.getElementById('itemModalName').textContent = currentSelectedItem.name;
             document.getElementById('itemModalDesc').textContent = currentSelectedItem.description || '';
             document.getElementById('itemModalPrice').textContent = `RM ${currentSelectedItem.price.toFixed(2)}`;
@@ -121,6 +196,8 @@ document.addEventListener("DOMContentLoaded", async function() {
             if (notesField) {
                 notesField.value = '';
                 notesField.placeholder = "Add any additional requests or instructions...";
+                const charCounter = document.getElementById('notesCharCounter');
+                if (charCounter) charCounter.textContent = '0 / 250';
             }
             
             const modContainer = document.getElementById('modifiersContainer');
@@ -153,7 +230,9 @@ document.addEventListener("DOMContentLoaded", async function() {
             }
 
             updateModalDisplay();
+            console.log("About to call show()");
             itemModalInstance.show();
+            console.log("show() called");
         };
 
         const renderUnifiedMenu = (vendorsData, searchQuery = '') => {
@@ -284,16 +363,29 @@ document.addEventListener("DOMContentLoaded", async function() {
             }
 
             cart.forEach(item => {
+                let extraHtml = "";
+                if (item.customizations) {
+                    extraHtml += `<div class="small text-muted fst-italic">Customizations: ${item.customizations}</div>`;
+                }
+                if (item.notes) {
+                    extraHtml += `<div class="small text-muted fst-italic">Notes: ${item.notes}</div>`;
+                }
+                
+                const dataId = item.cartItemId ? item.cartItemId : String(item.id);
+                
                 cartContainer.innerHTML += `
-                    <div class="cart-item">
-                        <div>
-                            <div class="fw-bold text-dark">${item.name}</div>
-                            <div class="text-accent">RM ${item.price.toFixed(2)}</div>
-                        </div>
-                        <div class="qty-controls">
-                            <button class="qty-btn btn-minus" data-id="${item.id}">-</button>
-                            <span class="fw-bold px-2">${item.qty}</span>
-                            <button class="qty-btn btn-plus" data-id="${item.id}">+</button>
+                    <div class="cart-item flex-column align-items-stretch">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <div class="fw-bold text-dark">${item.name}</div>
+                                <div class="text-accent fw-bold">RM ${item.price.toFixed(2)}</div>
+                                ${extraHtml}
+                            </div>
+                            <div class="qty-controls shrink-0">
+                                <button class="qty-btn btn-minus" data-id="${dataId}">-</button>
+                                <span class="fw-bold px-2">${item.qty}</span>
+                                <button class="qty-btn btn-plus" data-id="${dataId}">+</button>
+                            </div>
                         </div>
                     </div>
                 `;
@@ -307,11 +399,13 @@ document.addEventListener("DOMContentLoaded", async function() {
 
         cartContainer.addEventListener('click', (e) => {
             if (e.target.classList.contains('btn-minus')) {
-                CustomerApi.updateCartQty(parseInt(e.target.getAttribute('data-id')), -1);
+                let idAttr = e.target.getAttribute('data-id');
+                CustomerApi.updateCartQty(idAttr, -1);
                 renderCart(); updateCartBadge();
             }
             if (e.target.classList.contains('btn-plus')) {
-                CustomerApi.updateCartQty(parseInt(e.target.getAttribute('data-id')), 1);
+                let idAttr = e.target.getAttribute('data-id');
+                CustomerApi.updateCartQty(idAttr, 1);
                 renderCart(); updateCartBadge();
             }
         });
@@ -380,86 +474,140 @@ document.addEventListener("DOMContentLoaded", async function() {
     // ---------------------------------------------------------
     const trackingInfo = document.getElementById("trackingInfo");
     if (trackingInfo) {
+        let lastTrackerJson = "";
         const updateTracker = async () => {
-            const order = await CustomerApi.pollOrderStatus();
-            if (!order) {
-                trackingInfo.innerHTML = '<div class="text-center py-5 text-muted"><i class="bi bi-receipt fs-1 mb-3 d-block"></i><h4>No active order</h4><p>Place an order to start tracking.</p></div>';
+            const activeOrderIds = CustomerApi.getActiveOrders();
+            if (!activeOrderIds || activeOrderIds.length === 0) {
+                trackingInfo.innerHTML = '<div class="text-center py-5 text-muted"><i class="bi bi-receipt fs-1 mb-3 d-block"></i><h4>No active orders</h4><p>Place an order to start tracking.</p></div>';
+                lastTrackerJson = "";
                 return;
             }
 
-            // Map status to progress bar
-            let pct = 10;
-            let msg = "Order placed, waiting for vendor.";
-            if (order.status === "Preparing") { pct = 50; msg = "Vendor is preparing your food."; }
-            if (order.status === "Ready") { pct = 100; msg = "Food is ready for pickup!"; }
+            const orders = [];
+            for (let id of activeOrderIds) {
+                try {
+                    const res = await fetch(`/api/order/${id}`);
+                    if (res.ok) {
+                        orders.push(await res.json());
+                    }
+                } catch(e) {}
+            }
+
+            if (orders.length === 0) {
+                trackingInfo.innerHTML = '<div class="text-center py-5 text-muted"><i class="bi bi-receipt fs-1 mb-3 d-block"></i><h4>No active orders found</h4></div>';
+                lastTrackerJson = "";
+                return;
+            }
             
-            let dateStr = new Date(order.createdAt).toLocaleString();
+            // Sort orders descending by createdAt
+            orders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
-            let vendorsHtml = order.vendorOrders.map(vo => {
-                let itemsHtml = vo.items.map(item => `
-                    <div class="d-flex justify-content-between small">
-                        <span>${item.qty}x ${item.name}</span>
-                        <span>RM ${item.subtotal.toFixed(2)}</span>
+            const currentJson = JSON.stringify(orders);
+            if (currentJson === lastTrackerJson) return; // Prevent flicker
+            lastTrackerJson = currentJson;
+
+            trackingInfo.innerHTML = ''; // Clear once before rendering all
+
+            orders.forEach(order => {
+                let pct = 10;
+                let msg = "Order placed, waiting for vendor.";
+                if (order.status === "Preparing") { pct = 50; msg = "Vendor is preparing your food."; }
+                if (order.status === "Ready") { pct = 100; msg = "Food is ready for pickup!"; }
+                
+                let dateStr = new Date(order.createdAt).toLocaleString();
+
+                let vendorsHtml = order.vendorOrders.map(vo => {
+                    let itemsHtml = vo.items.map(item => {
+                        let extraHtml = '';
+                        if (item.customizations) {
+                            extraHtml += `<div class="text-muted fst-italic" style="font-size: 0.75rem;">Customizations: ${item.customizations}</div>`;
+                        }
+                        if (item.notes) {
+                            extraHtml += `<div class="text-muted fst-italic" style="font-size: 0.75rem;">Notes: ${item.notes}</div>`;
+                        }
+                        return `
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between small">
+                                <span>${item.qty}x ${item.name}</span>
+                                <span>RM ${item.subtotal.toFixed(2)}</span>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.75rem;">(RM ${item.price.toFixed(2)} each)</div>
+                            ${extraHtml}
+                        </div>
+                    `}).join('');
+                    
+                    let vStatusBadge = 'bg-secondary';
+                    if (vo.status === 'Preparing') vStatusBadge = 'bg-info text-dark';
+                    if (vo.status === 'Ready') vStatusBadge = 'bg-success';
+                    
+                    let vPct = 10;
+                    if (vo.status === "Preparing") vPct = 50;
+                    if (vo.status === "Ready") vPct = 100;
+
+                    return `
+                        <div class="border rounded p-3 mb-3 bg-light">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h6 class="mb-0 fw-bold">${vo.vendorName}</h6>
+                                <span class="badge ${vStatusBadge}">${vo.status}</span>
+                            </div>
+                            <div class="progress mb-3" style="height: 5px;">
+                                <div class="progress-bar bg-accent ${vPct<100?'progress-bar-animated progress-bar-striped':''}" role="progressbar" style="width: ${vPct}%"></div>
+                            </div>
+                            ${itemsHtml}
+                        </div>
+                    `;
+                }).join('');
+
+                const orderCard = document.createElement('div');
+                orderCard.className = 'order-tracker-card mb-5 border-bottom pb-4';
+                orderCard.innerHTML = `
+                    <div class="text-center mb-4">
+                        <h1 class="display-4 fw-bold text-dark">#${order.id}</h1>
+                        <p class="text-muted mb-1">Table ${order.table}</p>
+                        <p class="text-muted small">${dateStr}</p>
+                        <h4 class="mt-3 text-accent">${msg}</h4>
                     </div>
-                    <div class="text-muted" style="font-size: 0.75rem;">(RM ${item.price.toFixed(2)} each)</div>
-                `).join('');
-                
-                let vStatusBadge = 'bg-secondary';
-                if (vo.status === 'Preparing') vStatusBadge = 'bg-info text-dark';
-                if (vo.status === 'Ready') vStatusBadge = 'bg-success';
-                
-                let vPct = 10;
-                if (vo.status === "Preparing") vPct = 50;
-                if (vo.status === "Ready") vPct = 100;
+                    
+                    <div class="progress mb-4" style="height: 8px;">
+                        <div class="progress-bar bg-accent ${pct<100?'progress-bar-animated progress-bar-striped':''}" role="progressbar" style="width: ${pct}%"></div>
+                    </div>
 
-                return `
-                    <div class="border rounded p-3 mb-3 bg-light">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <h6 class="mb-0 fw-bold">${vo.vendorName}</h6>
-                            <span class="badge ${vStatusBadge}">${vo.status}</span>
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-body p-4">
+                            <h5 class="fw-bold mb-4 border-bottom pb-2">Order Status by Vendor</h5>
+                            ${vendorsHtml}
+                            
+                            <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+                                <span class="fw-bold">Total Amount</span>
+                                <span class="fs-4 fw-bold text-accent">RM ${order.total.toFixed(2)}</span>
+                            </div>
                         </div>
-                        <div class="progress mb-3" style="height: 5px;">
-                            <div class="progress-bar bg-accent ${vPct<100?'progress-bar-animated progress-bar-striped':''}" role="progressbar" style="width: ${vPct}%"></div>
-                        </div>
-                        ${itemsHtml}
+                    </div>
+
+                    <div class="text-center mt-4">
+                        <button class="btn btn-outline-secondary w-100 py-3 rounded-3 btnDismissOrder" data-id="${order.id}">
+                            Dismiss Order #${order.id}
+                        </button>
                     </div>
                 `;
-            }).join('');
+                trackingInfo.appendChild(orderCard);
+            });
 
-            trackingInfo.innerHTML = `
-                <div class="text-center mb-4">
-                    <h1 class="display-4 fw-bold text-dark">#${order.id}</h1>
-                    <p class="text-muted mb-1">Table ${order.table}</p>
-                    <p class="text-muted small">${dateStr}</p>
-                </div>
-                
-                <h5 class="fw-bold mb-3 text-center">Overall Status: <span class="text-accent">${order.status}</span></h5>
-                <div class="progress mb-2" style="height: 10px;">
-                    <div class="progress-bar bg-accent progress-bar-striped ${pct<100?'progress-bar-animated':''}" role="progressbar" style="width: ${pct}%"></div>
-                </div>
-                <p class="text-center text-muted small mb-4">${msg}</p>
-
-                <h6 class="fw-bold mb-3">Order Details</h6>
-                ${vendorsHtml}
-
-                <hr>
-                <div class="d-flex justify-content-between fw-bold mt-3 fs-5 mb-4">
-                    <span>Total</span>
-                    <span class="text-accent">RM ${order.total.toFixed(2)}</span>
-                </div>
-                
-                <div class="text-center mt-4">
-                    <button id="btnDismissOrder" class="btn btn-outline-secondary btn-sm">Start New Order / Clear</button>
-                </div>
-            `;
-            
-            const btnDismiss = document.getElementById('btnDismissOrder');
-            if (btnDismiss) {
-                btnDismiss.addEventListener('click', () => {
-                    localStorage.removeItem("mock_active_order_id");
+            document.querySelectorAll('.btnDismissOrder').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idToRemove = parseInt(e.target.getAttribute('data-id'));
+                    let active = CustomerApi.getActiveOrders();
+                    active = active.filter(id => id !== idToRemove);
+                    localStorage.setItem("mock_customer_order_ids", JSON.stringify(active));
+                    
+                    if(localStorage.getItem("mock_active_order_id") == idToRemove) {
+                        localStorage.removeItem("mock_active_order_id");
+                    }
+                    
+                    lastTrackerJson = ""; // Force refresh
                     updateTracker();
                 });
-            }
+            });
         };
 
         updateTracker();

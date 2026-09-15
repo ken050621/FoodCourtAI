@@ -452,6 +452,48 @@ document.addEventListener('DOMContentLoaded', async () => {
             // Poll every 8 seconds
             setInterval(loadDashboardMetrics, 8000);
         }
+        
+        // Handle Create Admin form if present
+        const createAdminForm = document.getElementById("createAdminForm");
+        if (createAdminForm) {
+            createAdminForm.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                
+                const btn = document.getElementById("btnCreateAdmin");
+                const errBox = document.getElementById("createAdminError");
+                const sucBox = document.getElementById("createAdminSuccess");
+                const u = document.getElementById("newAdminUsername").value.trim();
+                const p = document.getElementById("newAdminPassword").value;
+                
+                btn.disabled = true;
+                btn.textContent = "Creating...";
+                errBox.classList.add("d-none");
+                sucBox.classList.add("d-none");
+                
+                try {
+                    const res = await fetch("/api/auth/create-admin", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ username: u, password: p })
+                    });
+                    
+                    if (!res.ok) {
+                        const err = await res.json().catch(() => ({}));
+                        throw new Error(err.message || "Failed to create admin");
+                    }
+                    
+                    sucBox.textContent = "Admin account created successfully.";
+                    sucBox.classList.remove("d-none");
+                    createAdminForm.reset();
+                } catch (err) {
+                    errBox.textContent = err.message;
+                    errBox.classList.remove("d-none");
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = "Create Admin";
+                }
+            });
+        }
     }
 
     // 3. Logout Handling
