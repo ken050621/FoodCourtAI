@@ -351,13 +351,9 @@
                 }
             }
 
-            // If editing, skip confirmation modal and save directly
-            if (isEditing) {
-                executeSaveVendor();
-                return;
-            }
-            
-            // If adding, show confirmation modal
+            const modalEl = bootstrap.Modal.getInstance(document.getElementById('vendorModal'));
+            if (modalEl) modalEl.hide();
+
             document.getElementById("confirmVName").textContent = name;
             document.getElementById("confirmVUser").textContent = username;
             
@@ -367,18 +363,12 @@
 
         async function executeSaveVendor() {
             const isAdding = !document.getElementById("vendorId").value;
-            let btn;
-            
-            if (isAdding) {
-                btn = document.getElementById("btnExecuteCreateVendor");
-                hideAlerts();
-            } else {
-                btn = document.getElementById("btnReviewVendor");
-            }
+            const btn = document.getElementById("btnExecuteCreateVendor");
+            const errBox = document.getElementById("confirmAddError");
             
             btn.disabled = true;
-            const origText = btn.innerHTML;
-            btn.innerHTML = "Saving...";
+            btn.textContent = "Saving...";
+            errBox.classList.add("d-none");
             
             const id = document.getElementById("vendorId").value;
             const data = {
@@ -394,30 +384,20 @@
             try {
                 if (id) {
                     await AdminApi.updateVendor(id, data);
-                    const modalEl = bootstrap.Modal.getInstance(document.getElementById('vendorModal'));
-                    if (modalEl) modalEl.hide();
                 } else {
                     await AdminApi.createVendor(data);
-                    const modalEl = bootstrap.Modal.getInstance(document.getElementById('confirmAddVendorModal'));
-                    if (modalEl) modalEl.hide();
-                    const mainModal = bootstrap.Modal.getInstance(document.getElementById('vendorModal'));
-                    if (mainModal) mainModal.hide();
                 }
+                
+                const confirmModal = bootstrap.Modal.getInstance(document.getElementById('confirmAddVendorModal'));
+                if (confirmModal) confirmModal.hide();
                 
                 await loadVendors();
             } catch (err) {
-                if (isAdding) {
-                    const errBox = document.getElementById("confirmAddError");
-                    errBox.textContent = err.message || "Failed to create vendor account.";
-                    errBox.classList.remove("d-none");
-                } else {
-                    const errBox = document.getElementById("vendorValidationAlert");
-                    errBox.textContent = err.message || "Failed to save vendor.";
-                    errBox.classList.remove("d-none");
-                }
+                errBox.textContent = err.message || "Failed to save vendor.";
+                errBox.classList.remove("d-none");
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = origText;
+                btn.textContent = isAdding ? "Create Vendor" : "Save Changes";
             }
         }
 
