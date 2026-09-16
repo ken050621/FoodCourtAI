@@ -424,7 +424,13 @@ document.addEventListener("DOMContentLoaded", async function() {
     // ---------------------------------------------------------
     const cartContainer = document.getElementById("cartContainer");
     if (cartContainer) {
-        const renderCart = () => {
+        let currentUser = null;
+        try { CustomerApi.getMe().then(u => currentUser = u); } catch(e) {}
+        
+        const renderCart = async () => {
+            if (!currentUser) {
+                try { currentUser = await CustomerApi.getMe(); } catch(e) {}
+            }
             const cart = CustomerApi.getCart();
             cartContainer.innerHTML = '';
             
@@ -473,7 +479,29 @@ document.addEventListener("DOMContentLoaded", async function() {
             });
             
             document.getElementById("cartSummary").style.display = 'block';
-            document.getElementById("cartTotal").textContent = "RM " + CustomerApi.getCartTotal().toFixed(2);
+            
+            const subtotal = CustomerApi.getCartTotal();
+            const elSubtotalRow = document.getElementById("cartSubtotalRow");
+            const elSubtotal = document.getElementById("cartSubtotal");
+            const elDiscountRow = document.getElementById("cartDiscountRow");
+            const elDiscount = document.getElementById("cartDiscount");
+            const elTotal = document.getElementById("cartTotal");
+            
+            if (currentUser && currentUser.role === 'Customer') {
+                const discount = subtotal * 0.10;
+                const finalTotal = subtotal - discount;
+                
+                if(elSubtotalRow) { elSubtotalRow.classList.remove('d-none'); elSubtotalRow.style.setProperty('display', 'flex', 'important'); }
+                if(elSubtotal) elSubtotal.textContent = "RM " + subtotal.toFixed(2);
+                if(elDiscountRow) { elDiscountRow.classList.remove('d-none'); elDiscountRow.style.setProperty('display', 'flex', 'important'); }
+                if(elDiscount) elDiscount.textContent = "-RM " + discount.toFixed(2);
+                
+                if(elTotal) elTotal.textContent = "RM " + finalTotal.toFixed(2);
+            } else {
+                if(elSubtotalRow) { elSubtotalRow.classList.add('d-none'); elSubtotalRow.style.display = 'none'; }
+                if(elDiscountRow) { elDiscountRow.classList.add('d-none'); elDiscountRow.style.display = 'none'; }
+                if(elTotal) elTotal.textContent = "RM " + subtotal.toFixed(2);
+            }
         };
         
         renderCart();
@@ -532,7 +560,29 @@ document.addEventListener("DOMContentLoaded", async function() {
             if(helper) helper.textContent = "Table scanned securely via QR Code.";
         }
 
-        document.getElementById("checkoutTotal").textContent = "RM " + CustomerApi.getCartTotal().toFixed(2);
+        let currentUser = null;
+        try { currentUser = await CustomerApi.getMe(); } catch(e) {}
+        
+        const subtotal = CustomerApi.getCartTotal();
+        const elSubtotalRow = document.getElementById("checkoutSubtotalRow");
+        const elSubtotal = document.getElementById("checkoutSubtotal");
+        const elDiscountRow = document.getElementById("checkoutDiscountRow");
+        const elDiscount = document.getElementById("checkoutDiscount");
+        const elTotal = document.getElementById("checkoutTotal");
+        
+        if (currentUser && currentUser.role === 'Customer') {
+            const discount = subtotal * 0.10;
+            const finalTotal = subtotal - discount;
+            
+            if(elSubtotalRow) { elSubtotalRow.classList.remove('d-none'); elSubtotalRow.style.setProperty('display', 'flex', 'important'); }
+            if(elSubtotal) elSubtotal.textContent = "RM " + subtotal.toFixed(2);
+            if(elDiscountRow) { elDiscountRow.classList.remove('d-none'); elDiscountRow.style.setProperty('display', 'flex', 'important'); }
+            if(elDiscount) elDiscount.textContent = "-RM " + discount.toFixed(2);
+            
+            if(elTotal) elTotal.textContent = "RM " + finalTotal.toFixed(2);
+        } else {
+            if(elTotal) elTotal.textContent = "RM " + subtotal.toFixed(2);
+        }
         
         checkoutForm.addEventListener("submit", async (e) => {
             e.preventDefault();
@@ -579,7 +629,14 @@ document.addEventListener("DOMContentLoaded", async function() {
     const trackingInfo = document.getElementById("trackingInfo");
     if (trackingInfo) {
         let lastTrackerJson = "";
+        let trackingCurrentUser = null;
+        try { trackingCurrentUser = await CustomerApi.getMe(); } catch(e) {}
+        
         const updateTracker = async () => {
+            
+            if (!trackingCurrentUser) {
+                try { trackingCurrentUser = await CustomerApi.getMe(); } catch(e) {}
+            }
             const activeOrderIds = CustomerApi.getActiveOrders();
             if (!activeOrderIds || activeOrderIds.length === 0) {
                 trackingInfo.innerHTML = '<div class="text-center py-5 text-muted"><i class="bi bi-receipt fs-1 mb-3 d-block"></i><h4>No active orders</h4><p>Place an order to start tracking.</p></div>';
@@ -708,6 +765,40 @@ document.addEventListener("DOMContentLoaded", async function() {
                     `;
                 }).join('');
 
+                let totalHtml = '';
+                if (trackingCurrentUser && trackingCurrentUser.role === 'Customer') {
+                    let rawSubtotal = 0;
+                    if (order.vendorOrders) {
+                        order.vendorOrders.forEach(vo => {
+                            if (vo.items) vo.items.forEach(item => {
+                                rawSubtotal += (item.price * item.qty);
+                            });
+                        });
+                    }
+                    const discount = rawSubtotal - order.total;
+                    totalHtml = `
+                        <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+                            <span class="text-muted">Subtotal</span>
+                            <span class="fw-bold">RM ${rawSubtotal.toFixed(2)}</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-2 text-success">
+                            <span>Member Discount (10%)</span>
+                            <span>-RM ${discount.toFixed(2)}</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                            <span class="fw-bold">Total Amount</span>
+                            <span class="fs-4 fw-bold text-accent">RM ${order.total.toFixed(2)}</span>
+                        </div>
+                    `;
+                } else {
+                    totalHtml = `
+                        <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+                            <span class="fw-bold">Total Amount</span>
+                            <span class="fs-4 fw-bold text-accent">RM ${order.total.toFixed(2)}</span>
+                        </div>
+                    `;
+                }
+
                 const orderCard = document.createElement('div');
                 orderCard.className = 'order-tracker-card mb-5 border-bottom pb-4';
                 orderCard.innerHTML = `
@@ -727,10 +818,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                             <h5 class="fw-bold mb-4 border-bottom pb-2">Order Status by Vendor</h5>
                             ${vendorsHtml}
                             
-                            <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
-                                <span class="fw-bold">Total Amount</span>
-                                <span class="fs-4 fw-bold text-accent">RM ${order.total.toFixed(2)}</span>
-                            </div>
+                            ${totalHtml}
                         </div>
                     </div>
 

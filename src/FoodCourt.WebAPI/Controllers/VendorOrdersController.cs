@@ -127,10 +127,10 @@ namespace FoodCourt.WebAPI.Controllers
 
             var allStatuses = await validOrdersQuery.Select(o => o.Status).ToListAsync();
             
-            // Get today's revenue (simplified as total for now, or we can filter by today)
-            var today = DateTime.UtcNow.Date;
+            // Get today's revenue based on Malaysia Time (UTC+8)
+            var startOfTodayUtc = DateTime.UtcNow.AddHours(8).Date.AddHours(-8);
             var todayRevenue = await validOrdersQuery
-                .Where(o => o.Order!.CreatedAt >= today)
+                .Where(o => o.Order!.CreatedAt >= startOfTodayUtc)
                 .SumAsync(o => (decimal?)o.VendorTotal) ?? 0m;
 
             var recentOrders = await validOrdersQuery
