@@ -108,6 +108,40 @@ namespace FoodCourt.WebAPI.Controllers
             _context = context;
         }
 
+        [HttpPost("register-customer")]
+        public async Task<IActionResult> RegisterCustomer([FromBody] LoginRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+                return BadRequest(new { message = "Username and password are required." });
+
+            var existing = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username.ToLower() == request.Username.ToLower());
+            if (existing != null)
+                return BadRequest(new { message = "Username already exists." });
+
+            var newCustomer = new SystemUser
+            {
+                Username = request.Username,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
+                Role = "Customer",
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _context.SystemUsers.Add(newCustomer);
+            await _context.SaveChangesAsync();
+
+            // Auto-login upon registration
+            var claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.Name, newCustomer.Username),
+                new Claim(ClaimTypes.Role, newCustomer.Role),
+                new Claim(ClaimTypes.NameIdentifier, newCustomer.UserId.ToString())
+            };
+            var claimsIdentity = new ClaimsIdentity(claims, "Cookies");
+            await HttpContext.SignInAsync("Cookies", new ClaimsPrincipal(claimsIdentity));
+
+            return Ok(new { message = "Customer registered successfully.", role = newCustomer.Role });
+        }
+
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {

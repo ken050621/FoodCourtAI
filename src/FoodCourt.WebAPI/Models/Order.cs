@@ -14,6 +14,8 @@ namespace FoodCourt.WebAPI.Models
         
         // Navigation properties
         public Table? Table { get; set; }
+        public int? CustomerId { get; set; }
+        public SystemUser? Customer { get; set; }
         public ICollection<VendorOrder> VendorOrders { get; set; } = new List<VendorOrder>();
     }
 }

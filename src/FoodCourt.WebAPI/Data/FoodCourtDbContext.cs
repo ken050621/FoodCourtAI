@@ -48,7 +48,13 @@ namespace FoodCourt.WebAPI.Data
                 .Property(m => m.Price)
                 .HasPrecision(10, 2);
 
-            // Orders constraints
+                        // Orders constraints
+            modelBuilder.Entity<Order>()
+                .HasOne(o => o.Customer)
+                .WithMany()
+                .HasForeignKey(o => o.CustomerId)
+                .OnDelete(DeleteBehavior.SetNull);
+
             modelBuilder.Entity<Order>()
                 .Property(o => o.TotalAmount)
                 .HasPrecision(10, 2);

@@ -51,14 +51,36 @@ namespace FoodCourt.WebAPI.Controllers
 
 
 
-        [HttpPost("recommendations")]
+                [HttpPost("recommendations")]
         public async Task<IActionResult> GetRecommendations([FromBody] List<int> cartItemIds)
         {
-            if (cartItemIds == null || !cartItemIds.Any())
+            var antecedents = new List<int>();
+            if (cartItemIds != null) antecedents.AddRange(cartItemIds);
+
+            if (User.Identity.IsAuthenticated && User.IsInRole("Customer"))
+            {
+                var idClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (int.TryParse(idClaim, out int cid))
+                {
+                    var pastItems = await _context.OrderItems
+                        .Where(oi => oi.VendorOrder.Order.CustomerId == cid)
+                        .GroupBy(oi => oi.MenuItemId)
+                        .OrderByDescending(g => g.Count())
+                        .Select(g => g.Key)
+                        .Take(3)
+                        .ToListAsync();
+                    
+                    antecedents.AddRange(pastItems);
+                }
+            }
+
+            antecedents = antecedents.Distinct().ToList();
+
+            if (!antecedents.Any())
                 return Ok(new List<object>());
 
             var recommendedItemIds = await _context.AssociationRules
-                .Where(ar => cartItemIds.Contains(ar.AntecedentItemId) && !cartItemIds.Contains(ar.ConsequentItemId))
+                .Where(ar => antecedents.Contains(ar.AntecedentItemId) && !antecedents.Contains(ar.ConsequentItemId))
                 .OrderByDescending(ar => ar.Lift)
                 .ThenByDescending(ar => ar.Confidence)
                 .Select(ar => ar.ConsequentItemId)

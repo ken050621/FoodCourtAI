@@ -64,10 +64,18 @@ namespace FoodCourt.WebAPI.Controllers
             string paymentMethod = string.IsNullOrEmpty(request.PaymentMethod) ? "cash" : request.PaymentMethod.ToLower();
             string initialPaymentStatus = paymentMethod == "cash" ? "Pending" : "Pending"; // FPX starts as Pending. User requested Cash to become appropriate cash state (we'll keep it Pending for vendor to collect). Actually, let's keep it "Pending" for both to start, but for cash we won't call ToyyibPay. Wait, let's use "Paid" for cash if requested, but "Pending" is safer. The user said: "PaymentStatus can become Paid/appropriate cash state". I'll use "Pending".
 
+            int? customerId = null;
+            if (User.Identity.IsAuthenticated && User.IsInRole("Customer"))
+            {
+                var idClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (int.TryParse(idClaim, out int cid)) customerId = cid;
+            }
+
             // 4. Create Main Order
             var order = new Order
             {
                 TableId = table.TableId,
+                CustomerId = customerId,
                 CreatedAt = DateTime.UtcNow,
                 PaymentMethod = paymentMethod,
                 PaymentStatus = initialPaymentStatus
@@ -116,6 +124,11 @@ namespace FoodCourt.WebAPI.Controllers
                 }
             }
 
+            if (customerId.HasValue)
+            {
+                // Member Offer: 10% discount
+                grandTotal = grandTotal * 0.90m;
+            }
             order.TotalAmount = grandTotal;
             
             // Deduct stock and update availability
@@ -162,6 +175,41 @@ namespace FoodCourt.WebAPI.Controllers
 
         // GET: api/order/{orderId}
         // Public endpoint for Customer tracking
+        [Authorize(Roles = "Customer")]
+        [HttpGet("history")]
+        public async Task<IActionResult> GetOrderHistory()
+        {
+            var userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            var orders = await _context.Orders
+                .Where(o => o.CustomerId == userId)
+                .OrderByDescending(o => o.CreatedAt)
+                .Include(o => o.VendorOrders)
+                    .ThenInclude(vo => vo.Vendor)
+                .Include(o => o.VendorOrders)
+                    .ThenInclude(vo => vo.OrderItems)
+                        .ThenInclude(oi => oi.MenuItem)
+                .ToListAsync();
+
+            var result = orders.Select(o => new
+            {
+                id = o.OrderId,
+                table = o.Table?.TableNumber,
+                total = o.TotalAmount,
+                createdAt = o.CreatedAt,
+                paymentMethod = o.PaymentMethod,
+                paymentStatus = o.PaymentStatus,
+                items = o.VendorOrders.SelectMany(vo => vo.OrderItems.Select(oi => new {
+                    vendorName = vo.Vendor?.VendorName,
+                    name = oi.MenuItem?.Name,
+                    qty = oi.Quantity,
+                    price = oi.UnitPrice,
+                    subtotal = oi.Subtotal
+                }))
+            });
+
+            return Ok(result);
+        }
+
         [HttpGet("{orderId}")]
         public async Task<IActionResult> GetOrder(int orderId)
         {

@@ -158,6 +158,9 @@ namespace FoodCourt.WebAPI.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("CustomerId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("PaymentMethod")
                         .IsRequired()
                         .HasColumnType("text");
@@ -177,6 +180,8 @@ namespace FoodCourt.WebAPI.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("OrderId");
+
+                    b.HasIndex("CustomerId");
 
                     b.HasIndex("TableId");
 
@@ -395,11 +400,18 @@ namespace FoodCourt.WebAPI.Migrations
 
             modelBuilder.Entity("FoodCourt.WebAPI.Models.Order", b =>
                 {
+                    b.HasOne("FoodCourt.WebAPI.Models.SystemUser", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("FoodCourt.WebAPI.Models.Table", "Table")
                         .WithMany("Orders")
                         .HasForeignKey("TableId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Customer");
 
                     b.Navigation("Table");
                 });

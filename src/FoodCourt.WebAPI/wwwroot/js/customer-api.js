@@ -23,8 +23,7 @@ const CustomerApi = {
     },
 
     getRecommendations: async function(cartItems, vendorId) {
-        if (!cartItems || cartItems.length === 0) return [];
-        const cartItemIds = cartItems.map(i => i.id);
+        const cartItemIds = cartItems ? cartItems.map(i => i.id) : [];
         const res = await fetch('/api/menuitem/recommendations', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -34,6 +33,39 @@ const CustomerApi = {
             return await res.json();
         }
         return [];
+    },
+
+    // Auth
+    getMe: async function() {
+        const res = await fetch('/api/auth/me');
+        if (!res.ok) return null;
+        return await res.json();
+    },
+    login: async function(username, password) {
+        const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+        if (!res.ok) throw new Error((await res.json()).message || 'Login failed');
+        return await res.json();
+    },
+    register: async function(username, password) {
+        const res = await fetch('/api/auth/register-customer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+        if (!res.ok) throw new Error((await res.json()).message || 'Registration failed');
+        return await res.json();
+    },
+    logout: async function() {
+        await fetch('/api/auth/logout', { method: 'POST' });
+    },
+    getHistory: async function() {
+        const res = await fetch('/api/order/history');
+        if (!res.ok) return [];
+        return await res.json();
     },
 
     // Cart Management via LocalStorage for persistence across pages
