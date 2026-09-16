@@ -53,21 +53,16 @@ document.addEventListener("DOMContentLoaded", async function() {
                     updateModalDisplay();
                 }
             });
-            
             document.getElementById('itemModalQtyPlus').addEventListener('click', () => {
-                if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
-                    const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
-                    const currentInCart = existingCart.filter(i => Number(i.id) === Number(currentSelectedItem.id)).reduce((sum, i) => sum + i.qty, 0);
-                    const maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
-                    
-                    if (currentSelectedQty < maxAddable) {
-                        currentSelectedQty++;
-                    }
-                } else {
-                    currentSelectedQty++;
-                }
-                updateModalDisplay();
-            });
+                  if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
+                      if (currentSelectedQty < currentSelectedItem.stock) {
+                          currentSelectedQty++;
+                      }
+                  } else {
+                      currentSelectedQty++;
+                  }
+                  updateModalDisplay();
+              });
             
             document.getElementById('btnModalAddToCart').addEventListener('click', () => {
                 if (currentSelectedItem) {
@@ -93,19 +88,31 @@ document.addEventListener("DOMContentLoaded", async function() {
                     cartItem.notes = textNotes;
                     cartItem.customizations = customizationsStr;
                     
-                    if (currentSelectedQty <= 0) return;
+                    const cartBefore = window.CustomerApi ? window.CustomerApi.getCart() : [];
+                    const currentInCart = cartBefore.filter(i => Number(i.id) === Number(currentSelectedItem.id)).reduce((sum, i) => sum + i.qty, 0);
+                    const stock = typeof currentSelectedItem.stock === 'number' ? currentSelectedItem.stock : 0;
+                    const remaining = Math.max(0, stock - currentInCart);
+                    
+                    let itemsToAdd = currentSelectedQty;
+                    let showWarning = false;
+                    
+                    if (currentInCart >= stock) {
+                        itemsToAdd = 0;
+                        showWarning = true;
+                    } else if (currentSelectedQty <= 0) {
+                        return;
+                    } else if (currentSelectedQty > remaining) {
+                        itemsToAdd = remaining;
+                        showWarning = true;
+                    }
 
-                    let success = true;
-                    for (let i = 0; i < currentSelectedQty; i++) {
-                        if (!CustomerApi.addToCart(cartItem)) {
-                            success = false;
-                            break;
-                        }
+                    for (let i = 0; i < itemsToAdd; i++) {
+                        CustomerApi.addToCart(cartItem);
                     }
                     
                     updateCartBadge();
                     
-                    if (!success) {
+                    if (showWarning) {
                         let container = document.getElementById('toast-container');
                         if (!container) {
                             container = document.createElement('div');
@@ -115,14 +122,17 @@ document.addEventListener("DOMContentLoaded", async function() {
                             document.body.appendChild(container);
                         }
                         
-                        let currentInCart = 0;
-                        const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
-                        currentInCart = existingCart.filter(i => Number(i.id) === Number(currentSelectedItem.id)).reduce((sum, i) => sum + i.qty, 0);
+                        let toastMsg = '';
+                        if (itemsToAdd === 0) {
+                            toastMsg = `You already have the maximum available quantity (${stock}) in your cart.`;
+                        } else {
+                            toastMsg = `Only ${itemsToAdd} more can be added. Your cart now has ${currentInCart + itemsToAdd}.`;
+                        }
                         
                         const toastHtml = `
                             <div class="toast align-items-center text-bg-danger border-0 show" role="alert">
                                 <div class="d-flex">
-                                    <div class="toast-body fw-bold">You already have ${currentInCart} of this item in your cart. Maximum available quantity reached.</div>
+                                    <div class="toast-body fw-bold">${toastMsg}</div>
                                     <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="this.parentElement.parentElement.remove()"></button>
                                 </div>
                             </div>
@@ -153,50 +163,52 @@ document.addEventListener("DOMContentLoaded", async function() {
             const stockWarning = document.getElementById('stockWarning');
             
             if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
+                if (currentSelectedQty > currentSelectedItem.stock) {
+                    currentSelectedQty = currentSelectedItem.stock;
+                }
+                
                 const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
                 const currentInCart = existingCart.filter(i => Number(i.id) === Number(currentSelectedItem.id)).reduce((sum, i) => sum + i.qty, 0);
                 const maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
+                const availableToAdd = currentSelectedItem.stock - currentInCart - currentSelectedQty;
 
-                if (maxAddable === 0) {
-                    currentSelectedQty = 0;
-                    btnPlus.disabled = true;
-                    btnMinus.disabled = true;
-                    btnAdd.disabled = true;
-                    if (stockWarning) {
-                        if (currentSelectedItem.stock === 0) {
-                            stockWarning.textContent = `Out of stock`;
-                        } else {
-                            stockWarning.textContent = `You already have ${currentInCart} of this item in your cart. Maximum available quantity reached.`;
-                        }
+                if (stockWarning) {
+                    if (currentSelectedItem.stock === 0) {
+                        stockWarning.textContent = `Out of stock`;
                         stockWarning.className = 'text-danger small fw-bold me-3';
-                    }
-                } else {
-                    if (currentSelectedQty > maxAddable) {
-                        currentSelectedQty = maxAddable;
-                    }
-                    if (currentSelectedQty >= maxAddable) {
-                        btnPlus.disabled = true;
+                    } else if (availableToAdd <= 0) {
+                        stockWarning.textContent = `0 available to add`;
+                        stockWarning.className = 'text-danger small fw-bold me-3';
                     } else {
-                        btnPlus.disabled = false;
-                    }
-                    
-                    const remainingDisplay = maxAddable - currentSelectedQty;
-                    btnMinus.disabled = currentSelectedQty <= 1;
-                    btnAdd.disabled = currentSelectedQty <= 0;
-                    
-                    if (stockWarning) {
-                        stockWarning.textContent = `${remainingDisplay} available`;
+                        stockWarning.textContent = `${availableToAdd} available to add`;
                         stockWarning.className = 'text-muted small fw-bold me-3';
                     }
+                    stockWarning.classList.remove('d-none');
                 }
+                
+                btnPlus.disabled = currentSelectedQty >= currentSelectedItem.stock;
             } else {
-                btnPlus.disabled = false;
-                btnMinus.disabled = currentSelectedQty <= 1;
-                btnAdd.disabled = false;
-                if (stockWarning) stockWarning.className = 'd-none';
+                if (btnPlus) btnPlus.disabled = false;
             }
 
             document.getElementById('itemModalQty').textContent = currentSelectedQty;
+            
+            if (btnMinus) btnMinus.disabled = currentSelectedQty <= 1;
+            
+            if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
+                const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
+                const currentInCart = existingCart.filter(i => Number(i.id) === Number(currentSelectedItem.id)).reduce((sum, i) => sum + i.qty, 0);
+                const maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
+                
+                if (currentSelectedItem.stock === 0) {
+                    if (btnAdd) btnAdd.disabled = true;
+                } else {
+                    if (btnAdd) btnAdd.disabled = currentSelectedQty <= 0;
+                }
+            } else {
+                if (btnAdd) btnAdd.disabled = currentSelectedQty <= 0;
+            }
+            
             const total = (currentSelectedItem.price * currentSelectedQty).toFixed(2);
             document.getElementById('itemModalTotal').textContent = `RM ${total}`;
         };
