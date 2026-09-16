@@ -84,65 +84,70 @@ document.addEventListener("DOMContentLoaded", async function() {
                         cartItem.name = cartItem.name + ` (${finalTitleSuffix.join(' | ')})`;
                     }
                     
-                    // We must store notes and customizations on the cart item for the backend
                     cartItem.notes = textNotes;
                     cartItem.customizations = customizationsStr;
                     
-                    const cartBefore = window.CustomerApi ? window.CustomerApi.getCart() : [];
-                    const currentInCart = cartBefore.filter(i => Number(i.id) === Number(currentSelectedItem.id)).reduce((sum, i) => sum + i.qty, 0);
-                    const stock = typeof currentSelectedItem.stock === 'number' ? currentSelectedItem.stock : 0;
-                    const remaining = Math.max(0, stock - currentInCart);
+                    const cartBefore = CustomerApi.getCart();
                     
-                    let itemsToAdd = currentSelectedQty;
+                    // Bulletproof matching (Number coercion + alternative fields)
+                    const currentInCart = cartBefore.filter(i => String(i.id) === String(currentSelectedItem.id)).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
+                    
+                    const rawStock = Number(currentSelectedItem.stock);
+                    const stock = isNaN(rawStock) ? 0 : rawStock;
+                    const remaining = Math.max(0, stock - currentInCart);
+                    const reqQty = Number(currentSelectedQty) || 0;
+                    
+                    if (reqQty <= 0) return;
+
+                    let itemsToAdd = reqQty;
                     let showWarning = false;
+                    let warningMsg = '';
                     
                     if (currentInCart >= stock) {
                         itemsToAdd = 0;
                         showWarning = true;
-                    } else if (currentSelectedQty <= 0) {
-                        return;
-                    } else if (currentSelectedQty > remaining) {
+                        warningMsg = `You already have the maximum available quantity (${stock}) in your cart.`;
+                    } else if (reqQty > remaining) {
                         itemsToAdd = remaining;
                         showWarning = true;
+                        warningMsg = `Only ${remaining} more can be added. Your cart now has ${currentInCart + remaining}.`;
                     }
 
-                    for (let i = 0; i < itemsToAdd; i++) {
-                        CustomerApi.addToCart(cartItem);
+                    if (itemsToAdd > 0) {
+                        for (let i = 0; i < itemsToAdd; i++) {
+                            CustomerApi.addToCart(cartItem);
+                        }
+                        updateCartBadge();
                     }
                     
-                    updateCartBadge();
-                    
                     if (showWarning) {
-                        let container = document.getElementById('toast-container');
-                        if (!container) {
-                            container = document.createElement('div');
-                            container.id = 'toast-container';
-                            container.className = 'position-fixed bottom-0 end-0 p-3';
-                            container.style.zIndex = '1100';
-                            document.body.appendChild(container);
-                        }
-                        
-                        let toastMsg = '';
-                        if (itemsToAdd === 0) {
-                            toastMsg = `You already have the maximum available quantity (${stock}) in your cart.`;
-                        } else {
-                            toastMsg = `Only ${itemsToAdd} more can be added. Your cart now has ${currentInCart + itemsToAdd}.`;
-                        }
-                        
-                        const toastHtml = `
-                            <div class="toast align-items-center text-bg-danger border-0 show" role="alert">
-                                <div class="d-flex">
-                                    <div class="toast-body fw-bold">${toastMsg}</div>
-                                    <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="this.parentElement.parentElement.remove()"></button>
+                        try {
+                            let container = document.getElementById('toast-container');
+                            if (!container) {
+                                container = document.createElement('div');
+                                container.id = 'toast-container';
+                                container.className = 'position-fixed bottom-0 end-0 p-3';
+                                container.style.zIndex = '1100';
+                                document.body.appendChild(container);
+                            }
+                            
+                            const toastHtml = `
+                                <div class="toast align-items-center text-bg-danger border-0 show" role="alert">
+                                    <div class="d-flex">
+                                        <div class="toast-body fw-bold">${warningMsg}</div>
+                                        <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="this.parentElement.parentElement.remove()"></button>
+                                    </div>
                                 </div>
-                            </div>
-                        `;
-                        const temp = document.createElement('div');
-                        temp.innerHTML = toastHtml;
-                        const toastEl = temp.firstElementChild;
-                        container.appendChild(toastEl);
-                        setTimeout(() => { if (toastEl.parentElement) toastEl.remove(); }, 3000);
-                        return;
+                            `;
+                            const temp = document.createElement('div');
+                            temp.innerHTML = toastHtml;
+                            const toastEl = temp.firstElementChild;
+                            container.appendChild(toastEl);
+                            setTimeout(() => { if (toastEl && toastEl.parentElement) toastEl.remove(); }, 3000);
+                        } catch (e) {
+                            console.error("Toast error", e);
+                        }
+                        return; // CRITICAL: Stop execution here
                     }
                     
                     const originalHtml = document.getElementById('btnModalAddToCart').innerHTML;
@@ -167,8 +172,8 @@ document.addEventListener("DOMContentLoaded", async function() {
                     currentSelectedQty = currentSelectedItem.stock;
                 }
                 
-                const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
-                const currentInCart = existingCart.filter(i => Number(i.id) === Number(currentSelectedItem.id)).reduce((sum, i) => sum + i.qty, 0);
+                const existingCart = CustomerApi.getCart();
+                const currentInCart = existingCart.filter(i => String(i.id) === String(currentSelectedItem.id)).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
                 const maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
                 const availableToAdd = currentSelectedItem.stock - currentInCart - currentSelectedQty;
 
@@ -196,8 +201,8 @@ document.addEventListener("DOMContentLoaded", async function() {
             if (btnMinus) btnMinus.disabled = currentSelectedQty <= 1;
             
             if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
-                const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
-                const currentInCart = existingCart.filter(i => Number(i.id) === Number(currentSelectedItem.id)).reduce((sum, i) => sum + i.qty, 0);
+                const existingCart = CustomerApi.getCart();
+                const currentInCart = existingCart.filter(i => String(i.id) === String(currentSelectedItem.id)).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
                 const maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
                 
                 if (currentSelectedItem.stock === 0) {
