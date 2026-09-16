@@ -108,9 +108,9 @@ document.addEventListener("DOMContentLoaded", async function() {
                         showWarning = true;
                         warningMsg = `You already have the maximum available quantity (${stock}) in your cart.`;
                     } else if (reqQty > remaining) {
-                        itemsToAdd = remaining;
+                        itemsToAdd = 0;
                         showWarning = true;
-                        warningMsg = `Only ${remaining} more can be added. Your cart now has ${currentInCart + remaining}.`;
+                        warningMsg = `Only ${remaining} more can be added. Please reduce the quantity to ${remaining}.`;
                     }
 
                     if (itemsToAdd > 0) {
