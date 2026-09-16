@@ -14,7 +14,7 @@
     <div class="app-header d-flex justify-content-between align-items-center">
         <h1 class="app-header-title"><i class="bi bi-shop text-accent me-2"></i>FoodCourt</h1>
         <div id="authContainer" class="d-flex align-items-center">
-            <button class="btn btn-sm btn-outline-light fw-bold" onclick="showAuthModal()" id="btnAuthLogin">Sign In / Join</button>
+            <button class="btn btn-sm btn-warning text-dark fw-bold shadow-sm" onclick="showAuthModal()" id="btnAuthLogin"><i class="bi bi-star-fill me-1"></i> Sign In / Join</button>
             <div id="memberProfile" class="dropdown d-none">
                 <button class="btn btn-sm btn-light dropdown-toggle fw-bold" type="button" data-bs-toggle="dropdown">
                     <i class="bi bi-person-circle"></i> <span id="memberName"></span>
@@ -104,28 +104,76 @@
     <script src="/js/customer-api.js?v=13"></script>
     <script src="/js/customer-ui.js?v=13"></script>
 
+    
+    <!-- Table Welcome Choice Modal -->
+    <div class="modal fade" id="tableWelcomeModal" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content border-0 shadow-lg text-center p-3">
+                <div class="modal-body">
+                    <div class="display-4 text-accent mb-3"><i class="bi bi-shop"></i></div>
+                    <h5 class="fw-bold mb-4">How would you like to order?</h5>
+                    
+                    <button type="button" class="btn btn-warning w-100 fw-bold py-2 mb-3" onclick="openWelcomeAuth()">
+                        <i class="bi bi-star-fill me-1"></i> Login / Join as Member
+                    </button>
+                    
+                    <button type="button" class="btn btn-outline-secondary w-100 fw-bold py-2" data-bs-dismiss="modal">
+                        Continue as Guest
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Auth Modal -->
     <div class="modal fade" id="authModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered modal-sm">
-            <div class="modal-content border-0 shadow-lg">
-                <div class="modal-header border-bottom-0 pb-0">
-                    <h5 class="modal-title fw-bold" id="authModalTitle">Sign In</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header border-bottom-0 pb-0 pt-4 px-4">
+                    <div>
+                        <h4 class="modal-title fw-bold" id="authModalTitle">Sign In</h4>
+                        <p class="text-muted small mb-0 mt-1 d-none" id="authSubtitle">Join today to unlock exclusive member benefits and faster checkout!</p>
+                    </div>
+                    <button type="button" class="btn-close align-self-start" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="modal-body">
-                    <div id="authError" class="alert alert-danger d-none py-2 small" role="alert"></div>
+                <div class="modal-body px-4 pb-4 pt-3">
+                    
+                    <div class="alert alert-warning border-0 text-dark fw-bold d-none mb-4 rounded-3 d-flex align-items-center shadow-sm" id="authPromoBanner" style="background: linear-gradient(135deg, #fff3cd 0%, #ffe69c 100%);">
+                        <i class="bi bi-star-fill text-warning fs-4 me-3" style="filter: drop-shadow(0px 2px 2px rgba(0,0,0,0.1));"></i>
+                        <div>
+                            <div class="fs-6">10% OFF every order</div>
+                            <div class="small fw-normal">As a FoodCourt Member</div>
+                        </div>
+                    </div>
+
+                    <div id="authError" class="alert alert-danger d-none py-2 small rounded-3" role="alert"></div>
                     <form id="authForm">
                         <div class="mb-3">
                             <label class="form-label text-muted small fw-bold">Username</label>
-                            <input type="text" class="form-control" id="authUsername" required>
+                            <div class="input-group input-group-lg shadow-sm rounded-3 overflow-hidden">
+                                <span class="input-group-text bg-light border-0"><i class="bi bi-person text-muted"></i></span>
+                                <input type="text" class="form-control border-0 bg-light" id="authUsername" placeholder="Enter your username" required>
+                            </div>
                         </div>
-                        <div class="mb-4">
+                        <div class="mb-3">
                             <label class="form-label text-muted small fw-bold">Password</label>
-                            <input type="password" class="form-control" id="authPassword" required>
+                            <div class="input-group input-group-lg shadow-sm rounded-3 overflow-hidden">
+                                <span class="input-group-text bg-light border-0"><i class="bi bi-lock text-muted"></i></span>
+                                <input type="password" class="form-control border-0 bg-light" id="authPassword" placeholder="Enter your password" required>
+                            </div>
+                            <div class="form-text text-muted small mt-2 d-none" id="authPasswordHelp"><i class="bi bi-info-circle me-1"></i>Minimum 6 characters.</div>
                         </div>
-                        <button type="submit" class="btn btn-pos btn-pos-primary w-100 py-2 fw-bold" id="btnAuthSubmit">Sign In</button>
-                        <div class="text-center mt-3 small">
-                            <a href="#" class="text-decoration-none text-muted" id="authToggleMode" onclick="toggleAuthMode()">Don't have an account? <strong>Join Now</strong></a>
+                        <div class="mb-4 d-none" id="authConfirmPasswordBlock">
+                            <label class="form-label text-muted small fw-bold">Confirm Password</label>
+                            <div class="input-group input-group-lg shadow-sm rounded-3 overflow-hidden">
+                                <span class="input-group-text bg-light border-0"><i class="bi bi-shield-lock text-muted"></i></span>
+                                <input type="password" class="form-control border-0 bg-light" id="authConfirmPassword" placeholder="Confirm your password">
+                            </div>
+                            <div class="form-text text-danger mt-1 d-none fw-bold" id="authPasswordMismatch"><i class="bi bi-exclamation-triangle me-1"></i>Passwords do not match.</div>
+                        </div>
+                        <button type="submit" class="btn btn-pos btn-pos-primary w-100 py-3 fw-bold rounded-3 shadow-sm fs-5 mb-3" id="btnAuthSubmit">Sign In</button>
+                        <div class="text-center small">
+                            <a href="#" class="text-decoration-none text-muted" id="authToggleMode" onclick="toggleAuthMode()">Don't have an account? <strong class="text-accent">Join Now</strong></a>
                         </div>
                     </form>
                 </div>
@@ -133,13 +181,113 @@
         </div>
     </div>
     
-    <!-- Include updated customer-ui.js logic -->
     <script>
         let isAuthRegisterMode = false;
         let currentUser = null;
 
         document.addEventListener("DOMContentLoaded", async () => {
             await checkAuth();
+            
+            const urlParams = new URLSearchParams(window.location.search);
+            const tableNo = urlParams.get('table');
+            
+            if (tableNo && (!currentUser || currentUser.role !== 'Customer')) {
+                const welcomeModal = new bootstrap.Modal(document.getElementById('tableWelcomeModal'));
+                welcomeModal.show();
+            }
+        });
+
+        function openWelcomeAuth() {
+            bootstrap.Modal.getInstance(document.getElementById('tableWelcomeModal')).hide();
+            showAuthModal();
+        }
+
+        async function checkAuth() {
+            try {
+                currentUser = await CustomerApi.getMe();
+                if (currentUser && currentUser.role === 'Customer') {
+                    document.getElementById('btnAuthLogin').classList.add('d-none');
+                    document.getElementById('memberProfile').classList.remove('d-none');
+                    document.getElementById('memberName').textContent = currentUser.username;
+                } else {
+                    document.getElementById('btnAuthLogin').classList.remove('d-none');
+                    document.getElementById('memberProfile').classList.add('d-none');
+                }
+            } catch (e) {
+                console.error("Auth check failed", e);
+            }
+        }
+
+        function showAuthModal() {
+            document.getElementById('authError').classList.add('d-none');
+            const authModal = new bootstrap.Modal(document.getElementById('authModal'));
+            authModal.show();
+        }
+
+        function toggleAuthMode() {
+            isAuthRegisterMode = !isAuthRegisterMode;
+            document.getElementById('authModalTitle').textContent = isAuthRegisterMode ? 'Join FoodCourt Member' : 'Sign In';
+            document.getElementById('btnAuthSubmit').textContent = isAuthRegisterMode ? 'Join Now' : 'Sign In';
+            document.getElementById('authToggleMode').innerHTML = isAuthRegisterMode ? 'Already a member? <strong class="text-accent">Sign In</strong>' : 'Don\'t have an account? <strong class="text-accent">Join Now</strong>';
+            
+            const dNone = 'd-none';
+            const elementsToToggle = ['authSubtitle', 'authPromoBanner', 'authConfirmPasswordBlock', 'authPasswordHelp'];
+            
+            elementsToToggle.forEach(id => {
+                const el = document.getElementById(id);
+                if (isAuthRegisterMode) {
+                    el.classList.remove(dNone);
+                } else {
+                    el.classList.add(dNone);
+                }
+            });
+
+            document.getElementById('authError').classList.add(dNone);
+            document.getElementById('authPasswordMismatch').classList.add(dNone);
+            if (!isAuthRegisterMode) {
+                document.getElementById('authConfirmPassword').value = '';
+            }
+        }
+
+        document.getElementById('authForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const u = document.getElementById('authUsername').value.trim();
+            const p = document.getElementById('authPassword').value;
+            const pConfirm = document.getElementById('authConfirmPassword').value;
+            const err = document.getElementById('authError');
+            const mismatchErr = document.getElementById('authPasswordMismatch');
+            
+            mismatchErr.classList.add('d-none');
+            err.classList.add('d-none');
+
+            if (isAuthRegisterMode) {
+                if (p.length < 6) {
+                    err.textContent = "Password must be at least 6 characters.";
+                    err.classList.remove('d-none');
+                    return;
+                }
+                if (p !== pConfirm) {
+                    mismatchErr.classList.remove('d-none');
+                    return;
+                }
+            }
+            
+            try {
+                if (isAuthRegisterMode) {
+                    await CustomerApi.register(u, p);
+                } else {
+                    await CustomerApi.login(u, p);
+                }
+                bootstrap.Modal.getInstance(document.getElementById('authModal')).hide();
+                await checkAuth();
+                
+                if (window.renderRecommendations) {
+                    window.renderRecommendations();
+                }
+            } catch (error) {
+                err.textContent = error.message;
+                err.classList.remove('d-none');
+            }
         });
 
         async function checkAuth() {
@@ -166,16 +314,51 @@
 
         function toggleAuthMode() {
             isAuthRegisterMode = !isAuthRegisterMode;
-            document.getElementById('authModalTitle').textContent = isAuthRegisterMode ? 'Join Member' : 'Sign In';
-            document.getElementById('btnAuthSubmit').textContent = isAuthRegisterMode ? 'Register' : 'Sign In';
-            document.getElementById('authToggleMode').innerHTML = isAuthRegisterMode ? 'Already a member? <strong>Sign In</strong>' : 'Don\'t have an account? <strong>Join Now</strong>';
+            document.getElementById('authModalTitle').textContent = isAuthRegisterMode ? 'Join FoodCourt Member' : 'Sign In';
+            document.getElementById('btnAuthSubmit').textContent = isAuthRegisterMode ? 'Join Now' : 'Sign In';
+            document.getElementById('authToggleMode').innerHTML = isAuthRegisterMode ? 'Already a member? <strong class="text-accent">Sign In</strong>' : 'Don\'t have an account? <strong class="text-accent">Join Now</strong>';
+            
+            const dNone = 'd-none';
+            const elementsToToggle = ['authSubtitle', 'authPromoBanner', 'authConfirmPasswordBlock', 'authPasswordHelp'];
+            
+            elementsToToggle.forEach(id => {
+                const el = document.getElementById(id);
+                if (isAuthRegisterMode) {
+                    el.classList.remove(dNone);
+                } else {
+                    el.classList.add(dNone);
+                }
+            });
+
+            document.getElementById('authError').classList.add(dNone);
+            document.getElementById('authPasswordMismatch').classList.add(dNone);
+            if (!isAuthRegisterMode) {
+                document.getElementById('authConfirmPassword').value = '';
+            }
         }
 
         document.getElementById('authForm')?.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const u = document.getElementById('authUsername').value;
+            const u = document.getElementById('authUsername').value.trim();
             const p = document.getElementById('authPassword').value;
+            const pConfirm = document.getElementById('authConfirmPassword').value;
             const err = document.getElementById('authError');
+            const mismatchErr = document.getElementById('authPasswordMismatch');
+            
+            mismatchErr.classList.add('d-none');
+            err.classList.add('d-none');
+
+            if (isAuthRegisterMode) {
+                if (p.length < 6) {
+                    err.textContent = "Password must be at least 6 characters.";
+                    err.classList.remove('d-none');
+                    return;
+                }
+                if (p !== pConfirm) {
+                    mismatchErr.classList.remove('d-none');
+                    return;
+                }
+            }
             
             try {
                 if (isAuthRegisterMode) {
@@ -183,11 +366,9 @@
                 } else {
                     await CustomerApi.login(u, p);
                 }
-                err.classList.add('d-none');
                 bootstrap.Modal.getInstance(document.getElementById('authModal')).hide();
                 await checkAuth();
                 
-                // Refresh recommendations because we are now logged in
                 if (window.renderRecommendations) {
                     window.renderRecommendations();
                 }
