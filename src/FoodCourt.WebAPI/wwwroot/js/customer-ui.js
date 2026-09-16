@@ -57,7 +57,7 @@ document.addEventListener("DOMContentLoaded", async function() {
             document.getElementById('itemModalQtyPlus').addEventListener('click', () => {
                 if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
                     const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
-                    const currentInCart = existingCart.filter(i => i.id === currentSelectedItem.id).reduce((sum, i) => sum + i.qty, 0);
+                    const currentInCart = existingCart.filter(i => Number(i.id) === Number(currentSelectedItem.id)).reduce((sum, i) => sum + i.qty, 0);
                     const maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
                     
                     if (currentSelectedQty < maxAddable) {
@@ -74,7 +74,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                     if (typeof currentSelectedItem.stock === 'number') {
                         let currentInCart = 0;
                         const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
-                        currentInCart = existingCart.filter(i => i.id === currentSelectedItem.id).reduce((sum, i) => sum + i.qty, 0);
+                        currentInCart = existingCart.filter(i => Number(i.id) === Number(currentSelectedItem.id)).reduce((sum, i) => sum + i.qty, 0);
                         const availableStock = currentSelectedItem.stock - currentInCart;
                         
                         if (currentSelectedQty > availableStock) {
@@ -148,7 +148,7 @@ document.addEventListener("DOMContentLoaded", async function() {
             
             if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
                 const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
-                const currentInCart = existingCart.filter(i => i.id === currentSelectedItem.id).reduce((sum, i) => sum + i.qty, 0);
+                const currentInCart = existingCart.filter(i => Number(i.id) === Number(currentSelectedItem.id)).reduce((sum, i) => sum + i.qty, 0);
                 const maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
 
                 if (maxAddable === 0) {
@@ -160,7 +160,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                         if (currentSelectedItem.stock === 0) {
                             stockWarning.textContent = `Out of stock`;
                         } else {
-                            stockWarning.textContent = `You already have the maximum available quantity (${currentSelectedItem.stock}) in your cart.`;
+                            stockWarning.textContent = `You already have ${currentInCart} of this item in your cart. Maximum available quantity reached.`;
                         }
                         stockWarning.className = 'text-danger small fw-bold me-3';
                     }
@@ -338,7 +338,7 @@ document.addEventListener("DOMContentLoaded", async function() {
             allFoodItems = newAllItems;
             
             if (currentSelectedItem) {
-                const freshItem = allFoodItems.find(i => i.id === currentSelectedItem.id);
+                const freshItem = allFoodItems.find(i => Number(i.id) === Number(currentSelectedItem.id));
                 if (freshItem) {
                     currentSelectedItem.stock = freshItem.stock;
                     currentSelectedItem.isAvailable = freshItem.isAvailable;
@@ -375,7 +375,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                 let recHtml = '';
                 recs.forEach(item => {
                     // Make sure it's cached in allFoodItems so modal works
-                    if (!allFoodItems.find(i => i.id === item.id)) {
+                    if (!allFoodItems.find(i => Number(i.id) === Number(item.id))) {
                         allFoodItems.push(item);
                     }
                     const onClickAttr = item.isAvailable ? `onclick="window.openItemModal(${item.id})"` : '';
@@ -421,7 +421,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                 }
                 
                 if (typeof item.stock === 'number') {
-                    const combinedQty = cart.filter(i => i.id === item.id).reduce((sum, i) => sum + i.qty, 0);
+                    const combinedQty = cart.filter(i => Number(i.id) === Number(item.id)).reduce((sum, i) => sum + i.qty, 0);
                     const remainingStock = item.stock - combinedQty;
                     if (remainingStock > 0) {
                         extraHtml += `<div class="small text-muted mt-1">${remainingStock} available</div>`;
