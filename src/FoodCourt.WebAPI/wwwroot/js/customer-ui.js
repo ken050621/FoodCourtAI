@@ -77,28 +77,30 @@ document.addEventListener("DOMContentLoaded", async function() {
                         currentInCart = existingCart.filter(i => Number(i.id) === Number(currentSelectedItem.id)).reduce((sum, i) => sum + i.qty, 0);
                         const availableStock = currentSelectedItem.stock - currentInCart;
                         
-                        if (currentSelectedQty > availableStock) {
-                            let container = document.getElementById('toast-container');
-                            if (!container) {
-                                container = document.createElement('div');
-                                container.id = 'toast-container';
-                                container.className = 'position-fixed bottom-0 end-0 p-3';
-                                container.style.zIndex = '1100';
-                                document.body.appendChild(container);
-                            }
-                            const toastHtml = `
-                                <div class="toast align-items-center text-bg-danger border-0 show" role="alert">
-                                    <div class="d-flex">
-                                        <div class="toast-body fw-bold">You already have ${currentInCart} of this item in your cart. Maximum available quantity reached.</div>
-                                        <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="this.parentElement.parentElement.remove()"></button>
+                        if (currentSelectedQty <= 0 || currentSelectedQty > availableStock) {
+                            if (currentSelectedQty > 0 || currentInCart >= currentSelectedItem.stock) {
+                                let container = document.getElementById('toast-container');
+                                if (!container) {
+                                    container = document.createElement('div');
+                                    container.id = 'toast-container';
+                                    container.className = 'position-fixed bottom-0 end-0 p-3';
+                                    container.style.zIndex = '1100';
+                                    document.body.appendChild(container);
+                                }
+                                const toastHtml = `
+                                    <div class="toast align-items-center text-bg-danger border-0 show" role="alert">
+                                        <div class="d-flex">
+                                            <div class="toast-body fw-bold">You already have ${currentInCart} of this item in your cart. Maximum available quantity reached.</div>
+                                            <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="this.parentElement.parentElement.remove()"></button>
+                                        </div>
                                     </div>
-                                </div>
-                            `;
-                            const temp = document.createElement('div');
-                            temp.innerHTML = toastHtml;
-                            const toastEl = temp.firstElementChild;
-                            container.appendChild(toastEl);
-                            setTimeout(() => { if (toastEl.parentElement) toastEl.remove(); }, 3000);
+                                `;
+                                const temp = document.createElement('div');
+                                temp.innerHTML = toastHtml;
+                                const toastEl = temp.firstElementChild;
+                                container.appendChild(toastEl);
+                                setTimeout(() => { if (toastEl.parentElement) toastEl.remove(); }, 3000);
+                            }
                             return;
                         }
                     }
