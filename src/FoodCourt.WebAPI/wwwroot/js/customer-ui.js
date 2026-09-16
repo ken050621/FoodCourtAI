@@ -56,7 +56,11 @@ document.addEventListener("DOMContentLoaded", async function() {
             
             document.getElementById('itemModalQtyPlus').addEventListener('click', () => {
                 if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
-                    if (currentSelectedQty < currentSelectedItem.stock) {
+                    const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
+                    const currentInCart = existingCart.filter(i => i.id === currentSelectedItem.id).reduce((sum, i) => sum + i.qty, 0);
+                    const maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
+                    
+                    if (currentSelectedQty < maxAddable) {
                         currentSelectedQty++;
                     }
                 } else {
@@ -123,20 +127,41 @@ document.addEventListener("DOMContentLoaded", async function() {
             const stockWarning = document.getElementById('stockWarning');
             
             if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
-                if (currentSelectedQty >= currentSelectedItem.stock) {
-                    currentSelectedQty = Math.max(0, currentSelectedItem.stock); // Cap it
+                const existingCart = window.CustomerApi ? window.CustomerApi.getCart() : [];
+                const currentInCart = existingCart.filter(i => i.id === currentSelectedItem.id).reduce((sum, i) => sum + i.qty, 0);
+                const maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
+
+                if (maxAddable === 0) {
+                    currentSelectedQty = 0;
                     btnPlus.disabled = true;
+                    btnMinus.disabled = true;
+                    btnAdd.disabled = true;
+                    if (stockWarning) {
+                        if (currentSelectedItem.stock === 0) {
+                            stockWarning.textContent = `Out of stock`;
+                        } else {
+                            stockWarning.textContent = `You already have the maximum available quantity (${currentSelectedItem.stock}) in your cart.`;
+                        }
+                        stockWarning.className = 'text-danger small fw-bold me-3';
+                    }
                 } else {
-                    btnPlus.disabled = false;
-                }
-                
-                const remaining = Math.max(0, currentSelectedItem.stock - currentSelectedQty);
-                btnMinus.disabled = currentSelectedQty <= 1;
-                btnAdd.disabled = currentSelectedQty <= 0;
-                
-                if (stockWarning) {
-                    stockWarning.textContent = `${remaining} available`;
-                    stockWarning.className = 'text-muted small fw-bold me-3';
+                    if (currentSelectedQty > maxAddable) {
+                        currentSelectedQty = maxAddable;
+                    }
+                    if (currentSelectedQty >= maxAddable) {
+                        btnPlus.disabled = true;
+                    } else {
+                        btnPlus.disabled = false;
+                    }
+                    
+                    const remainingDisplay = maxAddable - currentSelectedQty;
+                    btnMinus.disabled = currentSelectedQty <= 1;
+                    btnAdd.disabled = currentSelectedQty <= 0;
+                    
+                    if (stockWarning) {
+                        stockWarning.textContent = `${remainingDisplay} available`;
+                        stockWarning.className = 'text-muted small fw-bold me-3';
+                    }
                 }
             } else {
                 btnPlus.disabled = false;
@@ -378,11 +403,10 @@ document.addEventListener("DOMContentLoaded", async function() {
                 if (typeof item.stock === 'number') {
                     const combinedQty = cart.filter(i => i.id === item.id).reduce((sum, i) => sum + i.qty, 0);
                     const remainingStock = item.stock - combinedQty;
-                    if (remainingStock <= 0) {
-                        extraHtml += `<div class="small text-danger fw-bold mt-1">Out of stock (You have ${item.stock} in cart)</div>`;
-                    } else {
+                    if (remainingStock > 0) {
                         extraHtml += `<div class="small text-muted mt-1">${remainingStock} available</div>`;
                     }
+                    // If remainingStock <= 0, do nothing. Display the item normally in cart.
                 }
                 
                 const dataId = item.cartItemId ? item.cartItemId : String(item.id);

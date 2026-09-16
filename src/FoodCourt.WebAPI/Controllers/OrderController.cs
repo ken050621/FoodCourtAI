@@ -46,6 +46,20 @@ namespace FoodCourt.WebAPI.Controllers
             if (menuItems.Any(m => !m.IsAvailable))
                 return BadRequest(new { message = "One or more menu items are currently unavailable." });
 
+            // 2.1 Calculate totals per menu item to check stock
+            var itemQuantities = request.Items.GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.Sum(i => i.Qty));
+
+            foreach(var mi in menuItems) 
+            {
+                if (itemQuantities.ContainsKey(mi.MenuItemId))
+                {
+                    if (itemQuantities[mi.MenuItemId] > mi.StockQuantity) 
+                    {
+                        return BadRequest(new { message = $"Not enough stock for {mi.Name}. Only {mi.StockQuantity} remaining." });
+                    }
+                }
+            }
+
             // 3. Determine initial payment status based on method
             string paymentMethod = string.IsNullOrEmpty(request.PaymentMethod) ? "cash" : request.PaymentMethod.ToLower();
             string initialPaymentStatus = paymentMethod == "cash" ? "Pending" : "Pending"; // FPX starts as Pending. User requested Cash to become appropriate cash state (we'll keep it Pending for vendor to collect). Actually, let's keep it "Pending" for both to start, but for cash we won't call ToyyibPay. Wait, let's use "Paid" for cash if requested, but "Pending" is safer. The user said: "PaymentStatus can become Paid/appropriate cash state". I'll use "Pending".
@@ -103,6 +117,21 @@ namespace FoodCourt.WebAPI.Controllers
             }
 
             order.TotalAmount = grandTotal;
+            
+            // Deduct stock and update availability
+            foreach(var mi in menuItems) 
+            {
+                if (itemQuantities.ContainsKey(mi.MenuItemId))
+                {
+                    mi.StockQuantity -= itemQuantities[mi.MenuItemId];
+                    if (mi.StockQuantity <= 0) 
+                    {
+                        mi.StockQuantity = 0;
+                        mi.IsAvailable = false;
+                    }
+                }
+            }
+
             await _context.SaveChangesAsync();
 
             // 6. Handle ToyyibPay if FPX

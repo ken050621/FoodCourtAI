@@ -47,16 +47,18 @@ const CustomerApi = {
 
     addToCart: function(item) {
         let cart = this.getCart();
+        
+        if (typeof item.stock === 'number') {
+            const combinedQty = cart.filter(i => i.id === item.id).reduce((sum, i) => sum + i.qty, 0);
+            if (combinedQty + 1 > item.stock) {
+                return false;
+            }
+        }
+        
         const existing = cart.find(i => i.id === item.id && (i.customizations || "") === (item.customizations || "") && (i.notes || "") === (item.notes || ""));
         if (existing) {
-            if (typeof existing.stock === 'number' && existing.qty + 1 > existing.stock) {
-                return false;
-            }
             existing.qty += 1;
         } else {
-            if (typeof item.stock === 'number' && item.stock < 1) {
-                return false;
-            }
             item.cartItemId = Date.now().toString() + Math.random().toString().substring(2);
             cart.push({ ...item, qty: 1 });
         }
@@ -71,8 +73,7 @@ const CustomerApi = {
             if (delta > 0 && typeof item.stock === 'number') {
                 const combinedQty = cart.filter(i => i.id === item.id).reduce((sum, i) => sum + i.qty, 0);
                 if (combinedQty + delta > item.stock) {
-                    alert(`Cannot add more. Only ${item.stock} available in total for this item.`);
-                    return;
+                    return false;
                 }
             }
             item.qty += delta;
@@ -81,6 +82,7 @@ const CustomerApi = {
             }
         }
         this.saveCart(cart);
+        return true;
     },
 
     clearCart: function() {

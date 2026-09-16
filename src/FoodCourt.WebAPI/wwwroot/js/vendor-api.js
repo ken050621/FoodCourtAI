@@ -74,7 +74,7 @@ const VendorApi = {
         form.append('Name', item.name);
         form.append('Category', item.category);
         form.append('Price', item.price);
-        form.append('Stock', item.stock);
+        form.append('Stock', item.stock ?? item.stockQuantity ?? 0);
         form.append('IsAvailable', (!item.isAvailable).toString());
         
         const resp = await fetch(`/api/vendor/menu/${id}`, {
