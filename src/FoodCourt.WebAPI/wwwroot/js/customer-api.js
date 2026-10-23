@@ -35,6 +35,23 @@ const CustomerApi = {
         return [];
     },
 
+    getDrinkRecommendation: async function(foodItemId, excludedDrinkIds) {
+        const res = await fetch('/api/menuitem/drink-recommendation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                foodItemId: foodItemId,
+                excludedDrinkIds: excludedDrinkIds || []
+            })
+        });
+        if (res.status === 204) return null;
+        if (res.ok) {
+            const text = await res.text();
+            return text ? JSON.parse(text) : null;
+        }
+        return null;
+    },
+
     // Auth
     getMe: async function() {
         const res = await fetch('/api/auth/me');

@@ -51,48 +51,292 @@ namespace FoodCourt.WebAPI.Controllers
 
 
 
-                [HttpPost("recommendations")]
-        public async Task<IActionResult> GetRecommendations([FromBody] List<int> cartItemIds)
+        [HttpPost("recommendations")]
+        public async Task<IActionResult> GetRecommendations([FromBody] List<int>? cartItemIds)
         {
-            var antecedents = new List<int>();
-            if (cartItemIds != null) antecedents.AddRange(cartItemIds);
+            var cleanCartIds = cartItemIds?.Where(id => id > 0).Distinct().ToList() ?? new List<int>();
 
-            if (User.Identity.IsAuthenticated && User.IsInRole("Customer"))
+            // 1. Personalized FOT: Retrieve logged-in member's top ordered items (strictly scoped to this member)
+            var memberPastItems = new List<int>();
+            if (User.Identity != null && User.Identity.IsAuthenticated && User.IsInRole("Customer"))
             {
                 var idClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 if (int.TryParse(idClaim, out int cid))
                 {
-                    var pastItems = await _context.OrderItems
-                        .Where(oi => oi.VendorOrder.Order.CustomerId == cid)
+                    memberPastItems = await _context.OrderItems
+                        .Where(oi => oi.VendorOrder != null && oi.VendorOrder.Order != null && oi.VendorOrder.Order.CustomerId == cid)
                         .GroupBy(oi => oi.MenuItemId)
                         .OrderByDescending(g => g.Count())
                         .Select(g => g.Key)
-                        .Take(3)
+                        .Take(5)
                         .ToListAsync();
-                    
-                    antecedents.AddRange(pastItems);
                 }
             }
 
-            antecedents = antecedents.Distinct().ToList();
-
-            if (!antecedents.Any())
-                return Ok(new List<object>());
-
-            var recommendedItemIds = await _context.AssociationRules
-                .Where(ar => antecedents.Contains(ar.AntecedentItemId) && !antecedents.Contains(ar.ConsequentItemId))
+            // 2. Fetch active rules with Antecedent and Consequent in stock and available
+            var candidateRules = await _context.AssociationRules
+                .Include(ar => ar.AntecedentItem)
+                    .ThenInclude(m => m!.ModifierSections)
+                        .ThenInclude(s => s.Options)
+                .Include(ar => ar.ConsequentItem)
+                    .ThenInclude(m => m!.ModifierSections)
+                        .ThenInclude(s => s.Options)
+                .Where(ar => 
+                    ar.AntecedentItem != null && ar.AntecedentItem.IsAvailable && ar.AntecedentItem.StockQuantity > 0 &&
+                    ar.ConsequentItem != null && ar.ConsequentItem.IsAvailable && ar.ConsequentItem.StockQuantity > 0)
                 .OrderByDescending(ar => ar.Lift)
                 .ThenByDescending(ar => ar.Confidence)
-                .Select(ar => ar.ConsequentItemId)
-                .Distinct()
-                .Take(3)
                 .ToListAsync();
 
-            if (!recommendedItemIds.Any())
+            if (!candidateRules.Any())
+            {
                 return Ok(new List<object>());
+            }
 
-            var recommendedItems = await _context.MenuItems
-                .Where(m => recommendedItemIds.Contains(m.MenuItemId) && m.IsAvailable)
+            var selectedRecommendations = new List<object>();
+            var seenConsequentIds = new HashSet<int>(cleanCartIds);
+            var seenPairs = new HashSet<(int, int)>();
+
+            void TryAddRule(AssociationRule r, string type)
+            {
+                if (selectedRecommendations.Count >= 3) return;
+                if (r.AntecedentItem == null || r.ConsequentItem == null) return;
+
+                int antId = r.AntecedentItemId;
+                int conId = r.ConsequentItemId;
+
+                var pairKey = (Math.Min(antId, conId), Math.Max(antId, conId));
+                if (seenConsequentIds.Contains(conId) || seenPairs.Contains(pairKey)) return;
+
+                seenConsequentIds.Add(conId);
+                seenPairs.Add(pairKey);
+
+                var con = r.ConsequentItem;
+                var ant = r.AntecedentItem;
+
+                selectedRecommendations.Add(new {
+                    id = con.MenuItemId,
+                    name = con.Name,
+                    description = con.Description,
+                    price = con.Price,
+                    img = con.ImageUrl,
+                    category = con.Category,
+                    stock = con.StockQuantity,
+                    isAvailable = con.IsAvailable,
+                    modifiers = con.ModifierSections.Select(s => new {
+                        id = s.Id,
+                        name = s.Name,
+                        options = s.Options.Select(o => new {
+                            id = o.Id,
+                            name = o.Name
+                        })
+                    }),
+                    pairedItem = new {
+                        id = ant.MenuItemId,
+                        name = ant.Name,
+                        description = ant.Description,
+                        price = ant.Price,
+                        img = ant.ImageUrl,
+                        category = ant.Category,
+                        stock = ant.StockQuantity,
+                        isAvailable = ant.IsAvailable,
+                        modifiers = ant.ModifierSections.Select(s => new {
+                            id = s.Id,
+                            name = s.Name,
+                            options = s.Options.Select(o => new {
+                                id = o.Id,
+                                name = o.Name
+                            })
+                        })
+                    },
+                    comboPrice = con.Price + ant.Price,
+                    recommendationType = type,
+                    lift = r.Lift
+                });
+            }
+
+            // Priority 1: Cart-driven pairing (rules matching current items in cart)
+            if (cleanCartIds.Any())
+            {
+                foreach (var r in candidateRules.Where(r => cleanCartIds.Contains(r.AntecedentItemId)))
+                {
+                    TryAddRule(r, "cart_pairing");
+                    if (selectedRecommendations.Count >= 3) break;
+                }
+            }
+
+            // Priority 2: Personalized member history (rules matching member's top past items)
+            if (selectedRecommendations.Count < 3 && memberPastItems.Any())
+            {
+                foreach (var r in candidateRules.Where(r => memberPastItems.Contains(r.AntecedentItemId)))
+                {
+                    TryAddRule(r, "personalized");
+                    if (selectedRecommendations.Count >= 3) break;
+                }
+            }
+
+            // Priority 3: Fallback to General FOT (top association rules from shared transaction history)
+            if (selectedRecommendations.Count < 3)
+            {
+                foreach (var r in candidateRules)
+                {
+                    TryAddRule(r, "popular_combo");
+                    if (selectedRecommendations.Count >= 3) break;
+                }
+            }
+
+            return Ok(selectedRecommendations);
+        }
+
+        [HttpPost("drink-recommendation")]
+        public async Task<IActionResult> GetDrinkRecommendation([FromBody] DrinkRecommendationRequest request)
+        {
+            if (request == null || request.FoodItemId <= 0)
+                return BadRequest(new { message = "Invalid food item ID" });
+
+            // 1. Verify the food item exists and is not a beverage
+            var foodItem = await _context.MenuItems
+                .Where(m => m.MenuItemId == request.FoodItemId)
+                .Select(m => new { m.MenuItemId, m.Name, m.Category })
+                .FirstOrDefaultAsync();
+
+            if (foodItem == null || foodItem.Category == "Beverage")
+                return Ok(null);
+
+            var excluded = request.ExcludedDrinkIds?.Where(id => id > 0).Distinct().ToList() ?? new List<int>();
+
+            int? recommendedDrinkId = null;
+            string recommendationSource = "shared_history";
+
+            // Base query for completed/valid orders containing this food item
+            var foodOrderIdsQuery = _context.OrderItems
+                .Where(oi => oi.MenuItemId == request.FoodItemId 
+                          && oi.VendorOrder != null 
+                          && oi.VendorOrder.Order != null 
+                          && (oi.VendorOrder.Order.PaymentStatus == "Paid" || oi.VendorOrder.Order.PaymentMethod == "cash"));
+
+            // 2. Member-specific historical food-and-drink pairing (when sufficient data exists)
+            if (User.Identity != null && User.Identity.IsAuthenticated && User.IsInRole("Customer"))
+            {
+                var idClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (int.TryParse(idClaim, out int cid))
+                {
+                    var memberOrderIds = foodOrderIdsQuery
+                        .Where(oi => oi.VendorOrder!.Order!.CustomerId == cid)
+                        .Select(oi => oi.VendorOrder!.OrderId)
+                        .Distinct();
+
+                    var memberDrink = await _context.OrderItems
+                        .Where(oi => memberOrderIds.Contains(oi.VendorOrder!.OrderId)
+                                  && oi.MenuItem != null
+                                  && oi.MenuItem.Category == "Beverage"
+                                  && oi.MenuItem.IsAvailable
+                                  && oi.MenuItem.StockQuantity > 0
+                                  && !excluded.Contains(oi.MenuItemId))
+                        .GroupBy(oi => oi.MenuItemId)
+                        .Select(g => new {
+                            DrinkId = g.Key,
+                            Count = g.Count(),
+                            TotalQty = g.Sum(x => x.Quantity)
+                        })
+                        .OrderByDescending(x => x.Count)
+                        .ThenByDescending(x => x.TotalQty)
+                        .ThenBy(x => x.DrinkId)
+                        .FirstOrDefaultAsync();
+
+                    if (memberDrink != null)
+                    {
+                        recommendedDrinkId = memberDrink.DrinkId;
+                        recommendationSource = "member_history";
+                    }
+                }
+            }
+
+            // 3. Fallback to shared historical food-and-drink pairing (or primary for Guest / new Members)
+            if (!recommendedDrinkId.HasValue || recommendedDrinkId.Value <= 0)
+            {
+                var sharedOrderIds = foodOrderIdsQuery
+                    .Select(oi => oi.VendorOrder!.OrderId)
+                    .Distinct();
+
+                var sharedDrink = await _context.OrderItems
+                    .Where(oi => sharedOrderIds.Contains(oi.VendorOrder!.OrderId)
+                              && oi.MenuItem != null
+                              && oi.MenuItem.Category == "Beverage"
+                              && oi.MenuItem.IsAvailable
+                              && oi.MenuItem.StockQuantity > 0
+                              && !excluded.Contains(oi.MenuItemId))
+                    .GroupBy(oi => oi.MenuItemId)
+                    .Select(g => new {
+                        DrinkId = g.Key,
+                        Count = g.Count(),
+                        TotalQty = g.Sum(x => x.Quantity)
+                    })
+                    .OrderByDescending(x => x.Count)
+                    .ThenByDescending(x => x.TotalQty)
+                    .ThenBy(x => x.DrinkId)
+                    .FirstOrDefaultAsync();
+
+                if (sharedDrink != null)
+                {
+                    recommendedDrinkId = sharedDrink.DrinkId;
+                    recommendationSource = "shared_history";
+                }
+            }
+
+            // 4. Fallback to overall most popular available drink based on actual order counts
+            if (!recommendedDrinkId.HasValue || recommendedDrinkId.Value <= 0)
+            {
+                var popularDrink = await _context.OrderItems
+                    .Where(oi => oi.VendorOrder != null 
+                              && oi.VendorOrder.Order != null 
+                              && (oi.VendorOrder.Order.PaymentStatus == "Paid" || oi.VendorOrder.Order.PaymentMethod == "cash")
+                              && oi.MenuItem != null
+                              && oi.MenuItem.Category == "Beverage"
+                              && oi.MenuItem.IsAvailable
+                              && oi.MenuItem.StockQuantity > 0
+                              && !excluded.Contains(oi.MenuItemId))
+                    .GroupBy(oi => oi.MenuItemId)
+                    .Select(g => new {
+                        DrinkId = g.Key,
+                        Count = g.Count(),
+                        TotalQty = g.Sum(x => x.Quantity)
+                    })
+                    .OrderByDescending(x => x.Count)
+                    .ThenByDescending(x => x.TotalQty)
+                    .ThenBy(x => x.DrinkId)
+                    .FirstOrDefaultAsync();
+
+                if (popularDrink != null)
+                {
+                    recommendedDrinkId = popularDrink.DrinkId;
+                    recommendationSource = "overall_popular";
+                }
+                else
+                {
+                    // Fallback if no order history records exist at all
+                    var fallbackDrink = await _context.MenuItems
+                        .Where(mi => mi.Category == "Beverage" && mi.IsAvailable && mi.StockQuantity > 0 && !excluded.Contains(mi.MenuItemId))
+                        .OrderBy(mi => mi.MenuItemId)
+                        .Select(mi => (int?)mi.MenuItemId)
+                        .FirstOrDefaultAsync();
+
+                    if (fallbackDrink.HasValue && fallbackDrink.Value > 0)
+                    {
+                        recommendedDrinkId = fallbackDrink.Value;
+                        recommendationSource = "general_beverage";
+                    }
+                }
+            }
+
+            if (!recommendedDrinkId.HasValue || recommendedDrinkId.Value <= 0)
+            {
+                return Ok(null);
+            }
+
+            // 5. Fetch full drink details with modifiers
+            var drink = await _context.MenuItems
+                .Where(m => m.MenuItemId == recommendedDrinkId.Value && m.IsAvailable && m.StockQuantity > 0)
                 .Select(m => new {
                     id = m.MenuItemId,
                     name = m.Name,
@@ -109,11 +353,15 @@ namespace FoodCourt.WebAPI.Controllers
                             id = o.Id,
                             name = o.Name
                         })
-                    })
+                    }),
+                    foodId = foodItem.MenuItemId,
+                    foodName = foodItem.Name,
+                    source = recommendationSource,
+                    promptMessage = $"Would you like to add {m.Name}?"
                 })
-                .ToListAsync();
+                .FirstOrDefaultAsync();
 
-            return Ok(recommendedItems);
+            return Ok(drink);
         }
 
         [Authorize(Roles = "Vendor")]
@@ -310,5 +558,11 @@ namespace FoodCourt.WebAPI.Controllers
         public bool IsAvailable { get; set; }
         public IFormFile? Image { get; set; }
         public string? CustomizationConfig { get; set; }
+    }
+
+    public class DrinkRecommendationRequest
+    {
+        public int FoodItemId { get; set; }
+        public List<int>? ExcludedDrinkIds { get; set; }
     }
 }

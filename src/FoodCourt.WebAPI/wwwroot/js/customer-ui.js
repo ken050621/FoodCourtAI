@@ -34,6 +34,10 @@ document.addEventListener("DOMContentLoaded", async function() {
         let currentSelectedItem = null;
         let currentSelectedQty = 1;
 
+        let comboModalInstance = null;
+        let currentComboItem1 = null;
+        let currentComboItem2 = null;
+
         // Init modal
         const modalEl = document.getElementById('itemModal');
         if (modalEl) {
@@ -118,6 +122,9 @@ document.addEventListener("DOMContentLoaded", async function() {
                             CustomerApi.addToCart(cartItem);
                         }
                         updateCartBadge();
+                        if (window.renderRecommendations) {
+                            window.renderRecommendations();
+                        }
                     }
                     
                     if (showWarning) {
@@ -156,9 +163,108 @@ document.addEventListener("DOMContentLoaded", async function() {
                     setTimeout(() => {
                         itemModalInstance.hide();
                         document.getElementById('btnModalAddToCart').innerHTML = originalHtml;
+                        if (currentSelectedItem && currentSelectedItem.category !== 'Beverage' && window.showDrinkRecommendation) {
+                            window.showDrinkRecommendation(currentSelectedItem.id);
+                        }
                     }, 500);
                 }
             });
+        }
+
+        // Init Combo Modal
+        const comboModalEl = document.getElementById('comboModal');
+        if (comboModalEl) {
+            comboModalInstance = new bootstrap.Modal(comboModalEl);
+
+            const btnAddCombo = document.getElementById('btnModalAddCombo');
+            if (btnAddCombo) {
+                btnAddCombo.addEventListener('click', async () => {
+                    if (!currentComboItem1 || !currentComboItem2) return;
+
+                    const warningEl = document.getElementById('comboModalWarning');
+                    if (warningEl) warningEl.classList.add('d-none');
+
+                    const cartBefore = CustomerApi.getCart();
+
+                    // Validate stock for Item 1
+                    const inCart1 = cartBefore.filter(i => String(i.id) === String(currentComboItem1.id)).reduce((s, i) => s + (Number(i.qty) || 0), 0);
+                    const stock1 = typeof currentComboItem1.stock === 'number' ? currentComboItem1.stock : 999;
+                    if (inCart1 + 1 > stock1) {
+                        if (warningEl) {
+                            warningEl.textContent = `Sorry, ${currentComboItem1.name} has only ${stock1} available (${inCart1} already in your cart).`;
+                            warningEl.classList.remove('d-none');
+                        }
+                        return;
+                    }
+
+                    // Validate stock for Item 2
+                    const inCart2 = cartBefore.filter(i => String(i.id) === String(currentComboItem2.id)).reduce((s, i) => s + (Number(i.qty) || 0), 0);
+                    const stock2 = typeof currentComboItem2.stock === 'number' ? currentComboItem2.stock : 999;
+                    if (inCart2 + 1 > stock2) {
+                        if (warningEl) {
+                            warningEl.textContent = `Sorry, ${currentComboItem2.name} has only ${stock2} available (${inCart2} already in your cart).`;
+                            warningEl.classList.remove('d-none');
+                        }
+                        return;
+                    }
+
+                    // Prevent duplicate additions
+                    btnAddCombo.disabled = true;
+                    const origBtnHtml = btnAddCombo.innerHTML;
+                    btnAddCombo.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Adding Combo...';
+
+                    // Collect customizations for Item 1
+                    let selectedMods1 = [];
+                    document.querySelectorAll('.combo-item1-radio:checked').forEach(r => {
+                        selectedMods1.push(`${r.getAttribute('data-section')}: ${r.value}`);
+                    });
+                    const custStr1 = selectedMods1.join(', ');
+
+                    // Collect customizations for Item 2
+                    let selectedMods2 = [];
+                    document.querySelectorAll('.combo-item2-radio:checked').forEach(r => {
+                        selectedMods2.push(`${r.getAttribute('data-section')}: ${r.value}`);
+                    });
+                    const custStr2 = selectedMods2.join(', ');
+
+                    const notes = (document.getElementById('comboModalNotes')?.value || '').trim();
+
+                    // Build cart item 1
+                    let cartItem1 = { ...currentComboItem1 };
+                    let suffix1 = [];
+                    if (custStr1) suffix1.push(custStr1);
+                    if (notes) suffix1.push(notes);
+                    if (suffix1.length > 0) cartItem1.name = `${cartItem1.name} (${suffix1.join(' | ')})`;
+                    cartItem1.customizations = custStr1;
+                    cartItem1.notes = notes;
+
+                    // Build cart item 2
+                    let cartItem2 = { ...currentComboItem2 };
+                    let suffix2 = [];
+                    if (custStr2) suffix2.push(custStr2);
+                    if (notes) suffix2.push(notes);
+                    if (suffix2.length > 0) cartItem2.name = `${cartItem2.name} (${suffix2.join(' | ')})`;
+                    cartItem2.customizations = custStr2;
+                    cartItem2.notes = notes;
+
+                    // Add both items to cart
+                    CustomerApi.addToCart(cartItem1);
+                    CustomerApi.addToCart(cartItem2);
+
+                    updateCartBadge();
+
+                    btnAddCombo.innerHTML = '<i class="bi bi-check2"></i> Combo Added!';
+
+                    setTimeout(() => {
+                        if (comboModalInstance) comboModalInstance.hide();
+                        btnAddCombo.disabled = false;
+                        btnAddCombo.innerHTML = origBtnHtml;
+                        if (window.renderRecommendations) {
+                            window.renderRecommendations();
+                        }
+                    }, 500);
+                });
+            }
         }
 
         const updateModalDisplay = () => {
@@ -347,6 +453,157 @@ document.addEventListener("DOMContentLoaded", async function() {
         // Attach modal opener to window so inline onclick works
         window.openItemModal = openItemModal;
 
+        const openComboModal = async (id1, id2) => {
+            currentComboItem1 = allFoodItems.find(i => Number(i.id) === Number(id1));
+            currentComboItem2 = allFoodItems.find(i => Number(i.id) === Number(id2));
+
+            if (!currentComboItem1 || !currentComboItem2) {
+                console.error("Combo items not found in cache:", id1, id2);
+                return;
+            }
+
+            const warningEl = document.getElementById('comboModalWarning');
+            if (warningEl) {
+                warningEl.textContent = '';
+                warningEl.classList.add('d-none');
+            }
+
+            const notesField = document.getElementById('comboModalNotes');
+            if (notesField) notesField.value = '';
+
+            // Populate Item 1
+            const badge1 = document.getElementById('comboItem1Badge');
+            if (badge1) badge1.textContent = currentComboItem1.category || 'Food';
+            document.getElementById('comboItem1Name').textContent = currentComboItem1.name;
+            document.getElementById('comboItem1Price').textContent = `RM ${currentComboItem1.price.toFixed(2)}`;
+            
+            const stockEl1 = document.getElementById('comboItem1Stock');
+            const cart = CustomerApi.getCart();
+            const inCart1 = cart.filter(i => String(i.id) === String(currentComboItem1.id)).reduce((s, i) => s + (Number(i.qty) || 0), 0);
+            const avail1 = Math.max(0, (currentComboItem1.stock || 0) - inCart1);
+            if (stockEl1) {
+                stockEl1.textContent = `${avail1} available`;
+                stockEl1.className = avail1 <= 0 ? 'small text-danger fw-bold' : 'small text-muted';
+            }
+
+            // Populate Item 1 Modifiers
+            const mod1Container = document.getElementById('comboItem1Modifiers');
+            if (mod1Container) {
+                mod1Container.innerHTML = '';
+                if (currentComboItem1.modifiers && currentComboItem1.modifiers.length > 0) {
+                    currentComboItem1.modifiers.forEach((sec, sIdx) => {
+                        let optsHtml = '';
+                        sec.options.forEach((opt, oIdx) => {
+                            const isChecked = oIdx === 0 ? 'checked' : '';
+                            optsHtml += `
+                                <div class="form-check form-check-inline me-2">
+                                    <input class="form-check-input combo-item1-radio" type="radio" 
+                                           name="combo_item1_sec_${sIdx}" id="combo1_${sIdx}_${oIdx}" 
+                                           value="${opt.name}" data-section="${sec.name}" ${isChecked}>
+                                    <label class="form-check-label small" for="combo1_${sIdx}_${oIdx}">${opt.name}</label>
+                                </div>
+                            `;
+                        });
+                        mod1Container.innerHTML += `
+                            <div>
+                                <label class="form-label text-dark small fw-bold mb-1">${sec.name}</label>
+                                <div class="d-flex flex-wrap">${optsHtml}</div>
+                            </div>
+                        `;
+                    });
+                } else {
+                    mod1Container.innerHTML = '<span class="text-muted small fst-italic">Standard preparation</span>';
+                }
+            }
+
+            // Populate Item 2
+            const badge2 = document.getElementById('comboItem2Badge');
+            if (badge2) badge2.textContent = currentComboItem2.category || 'Drink';
+            document.getElementById('comboItem2Name').textContent = currentComboItem2.name;
+            document.getElementById('comboItem2Price').textContent = `RM ${currentComboItem2.price.toFixed(2)}`;
+
+            const stockEl2 = document.getElementById('comboItem2Stock');
+            const inCart2 = cart.filter(i => String(i.id) === String(currentComboItem2.id)).reduce((s, i) => s + (Number(i.qty) || 0), 0);
+            const avail2 = Math.max(0, (currentComboItem2.stock || 0) - inCart2);
+            if (stockEl2) {
+                stockEl2.textContent = `${avail2} available`;
+                stockEl2.className = avail2 <= 0 ? 'small text-danger fw-bold' : 'small text-muted';
+            }
+
+            // Populate Item 2 Modifiers
+            const mod2Container = document.getElementById('comboItem2Modifiers');
+            if (mod2Container) {
+                mod2Container.innerHTML = '';
+                if (currentComboItem2.modifiers && currentComboItem2.modifiers.length > 0) {
+                    currentComboItem2.modifiers.forEach((sec, sIdx) => {
+                        let optsHtml = '';
+                        sec.options.forEach((opt, oIdx) => {
+                            const isChecked = oIdx === 0 ? 'checked' : '';
+                            optsHtml += `
+                                <div class="form-check form-check-inline me-2">
+                                    <input class="form-check-input combo-item2-radio" type="radio" 
+                                           name="combo_item2_sec_${sIdx}" id="combo2_${sIdx}_${oIdx}" 
+                                           value="${opt.name}" data-section="${sec.name}" ${isChecked}>
+                                    <label class="form-check-label small" for="combo2_${sIdx}_${oIdx}">${opt.name}</label>
+                                </div>
+                            `;
+                        });
+                        mod2Container.innerHTML += `
+                            <div>
+                                <label class="form-label text-dark small fw-bold mb-1">${sec.name}</label>
+                                <div class="d-flex flex-wrap">${optsHtml}</div>
+                            </div>
+                        `;
+                    });
+                } else {
+                    mod2Container.innerHTML = '<span class="text-muted small fst-italic">Standard preparation</span>';
+                }
+            }
+
+            // Total price
+            const comboTotal = currentComboItem1.price + currentComboItem2.price;
+            document.getElementById('comboModalTotal').textContent = `RM ${comboTotal.toFixed(2)}`;
+
+            // Check Member auth for 10% discount banner
+            const calloutEl = document.getElementById('comboMemberCallout');
+            if (calloutEl) {
+                let user = null;
+                try { user = await CustomerApi.getMe(); } catch(e) {}
+                if (user && user.role === 'Customer') {
+                    const discounted = comboTotal * 0.90;
+                    calloutEl.innerHTML = `
+                        <i class="bi bi-star-fill text-warning me-2"></i>
+                        <span>10% Member Discount applies: <strong>RM ${discounted.toFixed(2)}</strong> at checkout!</span>
+                    `;
+                    calloutEl.classList.remove('d-none');
+                    calloutEl.classList.add('d-flex');
+                } else {
+                    calloutEl.classList.add('d-none');
+                    calloutEl.classList.remove('d-flex');
+                }
+            }
+
+            // Stock check on Add button
+            const btn = document.getElementById('btnModalAddCombo');
+            if (btn) {
+                if (avail1 <= 0 || avail2 <= 0) {
+                    btn.disabled = true;
+                    if (warningEl) {
+                        warningEl.textContent = avail1 <= 0 ? `${currentComboItem1.name} is currently out of stock.` : `${currentComboItem2.name} is currently out of stock.`;
+                        warningEl.classList.remove('d-none');
+                    }
+                } else {
+                    btn.disabled = false;
+                }
+            }
+
+            if (comboModalInstance) {
+                comboModalInstance.show();
+            }
+        };
+
+        window.openComboModal = openComboModal;
+
         // Fetch data
         const loadMenuData = async () => {
             const vendorsList = await CustomerApi.getVendors();
@@ -385,38 +642,330 @@ document.addEventListener("DOMContentLoaded", async function() {
         await loadMenuData();
         setInterval(loadMenuData, 2000);
 
-        // Recommendations
-        const recSection = document.getElementById("recommendationSection");
-        const recList = document.getElementById("recommendationList");
-        if (recSection && recList) {
-            const cartItems = CustomerApi.getCart();
-            // Since unified, we just pass null/0 for vendorId to get global recs if the backend allows it, 
-            // or default to vendor 1. We will try fetching for vendorId = 0 (global).
-            const recs = await CustomerApi.getRecommendations(cartItems, 0) || [];
-            if (recs.length > 0) {
-                recSection.style.display = 'block';
-                let recHtml = '';
-                recs.forEach(item => {
-                    // Make sure it's cached in allFoodItems so modal works
-                    if (!allFoodItems.find(i => Number(i.id) === Number(item.id))) {
-                        allFoodItems.push(item);
-                    }
-                    const onClickAttr = item.isAvailable ? `onclick="window.openItemModal(${item.id})"` : '';
-                    recHtml += `
-                        <div class="col-12 col-md-6">
-                            <div class="border rounded p-2 d-flex justify-content-between align-items-center shadow-sm" style="cursor: pointer;" ${onClickAttr}>
-                                <div>
-                                    <div class="fw-bold small">${item.name}</div>
-                                    <div class="text-accent small">RM${item.price.toFixed(2)}</div>
+        // Recommendations function exposed globally for home.html auth events and cart updates
+        window.renderRecommendations = async function() {
+            const recSection = document.getElementById("recommendationSection");
+            const recList = document.getElementById("recommendationList");
+            if (!recSection || !recList) return;
+
+            try {
+                const cartItems = CustomerApi.getCart();
+                const recs = await CustomerApi.getRecommendations(cartItems, 0) || [];
+                if (recs && recs.length > 0) {
+                    recSection.style.display = 'block';
+                    let recHtml = '';
+                    recs.forEach(rec => {
+                        // Make sure items are cached in allFoodItems so modals work
+                        if (!allFoodItems.find(i => Number(i.id) === Number(rec.id))) {
+                            allFoodItems.push(rec);
+                        }
+                        if (rec.pairedItem && !allFoodItems.find(i => Number(i.id) === Number(rec.pairedItem.id))) {
+                            allFoodItems.push(rec.pairedItem);
+                        }
+
+                        let badgeClass = 'bg-primary-subtle text-primary';
+                        let badgeText = 'Frequently Ordered Together';
+                        if (rec.recommendationType === 'personalized') {
+                            badgeClass = 'bg-warning-subtle text-dark border border-warning';
+                            badgeText = '<i class="bi bi-star-fill text-warning me-1"></i> Recommended for You';
+                        } else if (rec.recommendationType === 'cart_pairing') {
+                            badgeClass = 'bg-info-subtle text-info-emphasis';
+                            badgeText = '<i class="bi bi-cart-plus me-1"></i> Pairs With Your Cart';
+                        } else {
+                            badgeClass = 'bg-success-subtle text-success';
+                            badgeText = '<i class="bi bi-fire me-1"></i> Popular Combo';
+                        }
+
+                        if (rec.pairedItem) {
+                            recHtml += `
+                                <div class="col-12 col-md-4">
+                                    <div class="card h-100 border shadow-sm rounded-3">
+                                        <div class="card-body p-3 d-flex flex-column justify-content-between">
+                                            <div>
+                                                <div class="mb-2">
+                                                    <span class="badge ${badgeClass} small">${badgeText}</span>
+                                                </div>
+                                                <div class="fw-bold text-dark fs-6 mb-1">
+                                                    ${rec.pairedItem.name} + ${rec.name}
+                                                </div>
+                                                <div class="text-muted small mb-2">
+                                                    <span class="text-dark fw-bold">RM ${rec.pairedItem.price.toFixed(2)}</span>
+                                                    <span class="mx-1">+</span>
+                                                    <span class="text-dark fw-bold">RM ${rec.price.toFixed(2)}</span>
+                                                </div>
+                                            </div>
+                                            <div class="d-flex gap-2 mt-2 pt-2 border-top">
+                                                <button class="btn btn-sm btn-outline-secondary flex-grow-1" onclick="window.openItemModal(${rec.id})">
+                                                    + Item (RM ${rec.price.toFixed(2)})
+                                                </button>
+                                                <button class="btn btn-sm btn-app btn-app-primary fw-bold flex-grow-1 text-white" onclick="window.openComboModal(${rec.pairedItem.id}, ${rec.id})">
+                                                    <i class="bi bi-plus-circle me-1"></i> Add Combo (RM ${rec.comboPrice.toFixed(2)})
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
-                                <i class="bi bi-plus-circle text-primary"></i>
-                            </div>
-                        </div>
-                    `;
-                });
-                recList.innerHTML = recHtml;
+                            `;
+                        } else {
+                            recHtml += `
+                                <div class="col-12 col-md-4">
+                                    <div class="card h-100 border shadow-sm rounded-3">
+                                        <div class="card-body p-3 d-flex flex-column justify-content-between">
+                                            <div>
+                                                <div class="mb-2">
+                                                    <span class="badge ${badgeClass} small">${badgeText}</span>
+                                                </div>
+                                                <div class="fw-bold text-dark fs-6 mb-1">${rec.name}</div>
+                                                <div class="text-accent fw-bold small mb-2">RM ${rec.price.toFixed(2)}</div>
+                                            </div>
+                                            <div class="mt-2 pt-2 border-top">
+                                                <button class="btn btn-sm btn-app btn-app-primary fw-bold w-100 text-white" onclick="window.openItemModal(${rec.id})">
+                                                    <i class="bi bi-plus-circle me-1"></i> Add to Cart
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        }
+                    });
+                    recList.innerHTML = recHtml;
+                } else {
+                    recSection.style.display = 'none';
+                    recList.innerHTML = '';
+                }
+            } catch (err) {
+                console.error("Failed to render recommendations:", err);
+                recSection.style.display = 'none';
+                recList.innerHTML = '';
             }
+        };
+
+        // Drink Cross-Selling Feature
+        let currentDrinkRecommendation = null;
+
+        const dismissDrinkToast = () => {
+            const toastEl = document.getElementById('drinkCrossSellToast');
+            if (toastEl) {
+                toastEl.style.display = 'none';
+            }
+            if (currentDrinkRecommendation) {
+                try {
+                    let dismissed = JSON.parse(sessionStorage.getItem('dismissed_drink_ids') || '[]');
+                    if (!dismissed.includes(currentDrinkRecommendation.id)) {
+                        dismissed.push(currentDrinkRecommendation.id);
+                        sessionStorage.setItem('dismissed_drink_ids', JSON.stringify(dismissed));
+                    }
+                } catch(e) {}
+            }
+            const remarkInput = document.getElementById('drinkCrossSellRemark');
+            if (remarkInput) {
+                remarkInput.value = '';
+            }
+        };
+
+        const showDrinkRecommendation = async (foodItemId) => {
+            const toastEl = document.getElementById('drinkCrossSellToast');
+            if (!toastEl) return;
+
+            try {
+                const cart = CustomerApi.getCart();
+                const cartDrinkIds = cart.filter(i => i.category === 'Beverage').map(i => i.id);
+                let dismissedIds = [];
+                try {
+                    dismissedIds = JSON.parse(sessionStorage.getItem('dismissed_drink_ids') || '[]');
+                } catch(e) {}
+                const excludedIds = Array.from(new Set([...cartDrinkIds, ...dismissedIds]));
+
+                const drink = await CustomerApi.getDrinkRecommendation(foodItemId, excludedIds);
+                if (!drink) {
+                    toastEl.style.display = 'none';
+                    return;
+                }
+
+                currentDrinkRecommendation = drink;
+
+                if (!allFoodItems.find(i => Number(i.id) === Number(drink.id))) {
+                    allFoodItems.push(drink);
+                }
+
+                const titleEl = document.getElementById('drinkCrossSellTitle');
+                if (titleEl) {
+                    titleEl.textContent = drink.promptMessage || `Would you like to add ${drink.name}?`;
+                }
+
+                const priceEl = document.getElementById('drinkCrossSellPrice');
+                if (priceEl) {
+                    priceEl.textContent = `RM ${drink.price.toFixed(2)}`;
+                }
+
+                const badgeEl = document.getElementById('drinkCrossSellBadge');
+                if (badgeEl) {
+                    if (drink.source === 'member_history') {
+                        badgeEl.innerHTML = '<i class="bi bi-star-fill text-warning me-1"></i> Based on your past orders';
+                    } else if (drink.source === 'shared_history') {
+                        badgeEl.innerHTML = '<i class="bi bi-cup-straw text-warning me-1"></i> Frequently Ordered Together';
+                    } else {
+                        badgeEl.innerHTML = '<i class="bi bi-fire text-danger me-1"></i> Popular Drink Choice';
+                    }
+                }
+
+                const stockEl = document.getElementById('drinkCrossSellStock');
+                if (stockEl) {
+                    const inCart = cart.filter(i => String(i.id) === String(drink.id)).reduce((s, i) => s + (Number(i.qty) || 0), 0);
+                    const avail = Math.max(0, (drink.stock || 0) - inCart);
+                    stockEl.textContent = `${avail} in stock`;
+                }
+
+                const imgEl = document.getElementById('drinkCrossSellImage');
+                const iconEl = document.getElementById('drinkCrossSellIcon');
+                if (drink.img && imgEl && iconEl) {
+                    imgEl.src = drink.img;
+                    imgEl.classList.remove('d-none');
+                    iconEl.classList.add('d-none');
+                } else if (imgEl && iconEl) {
+                    imgEl.classList.add('d-none');
+                    iconEl.classList.remove('d-none');
+                }
+
+                // Render dynamic quick modifier pills (Optional: unselected by default)
+                const modContainer = document.getElementById('drinkCrossSellModifiers');
+                if (modContainer) {
+                    modContainer.innerHTML = '';
+                    if (drink.modifiers && drink.modifiers.length > 0) {
+                        drink.modifiers.forEach((sec, sIdx) => {
+                            let pillsHtml = '';
+                            sec.options.forEach((opt, oIdx) => {
+                                pillsHtml += `
+                                    <input type="radio" class="btn-check quick-drink-mod-radio" 
+                                           name="quick_drink_sec_${sec.id}" id="qdrink_${sec.id}_${opt.id}" 
+                                           value="${opt.name}" data-section="${sec.name}">
+                                    <label class="btn btn-outline-secondary btn-sm py-0 px-2" for="qdrink_${sec.id}_${opt.id}" style="font-size: 0.75rem;">${opt.name}</label>
+                                `;
+                            });
+                            modContainer.innerHTML += `
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <span class="text-muted fw-bold me-2" style="font-size: 0.75rem;">${sec.name}:</span>
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        ${pillsHtml}
+                                    </div>
+                                </div>
+                            `;
+                        });
+
+                        // Allow deselecting a modifier option if clicked again
+                        modContainer.querySelectorAll('.quick-drink-mod-radio').forEach(radio => {
+                            radio.addEventListener('click', function() {
+                                if (this.dataset.wasChecked === 'true') {
+                                    this.checked = false;
+                                    this.dataset.wasChecked = 'false';
+                                } else {
+                                    modContainer.querySelectorAll(`input[name="${this.name}"]`).forEach(r => r.dataset.wasChecked = 'false');
+                                    this.dataset.wasChecked = 'true';
+                                }
+                            });
+                        });
+
+                        modContainer.classList.remove('d-none');
+                    } else {
+                        modContainer.classList.add('d-none');
+                    }
+                }
+
+                // Clear optional remark input on new recommendation
+                const remarkInput = document.getElementById('drinkCrossSellRemark');
+                if (remarkInput) {
+                    remarkInput.value = '';
+                }
+
+                const btnAdd = document.getElementById('btnAddDrinkQuick');
+                if (btnAdd) {
+                    btnAdd.disabled = false;
+                    btnAdd.innerHTML = `<i class="bi bi-plus-circle me-1"></i> Add Drink`;
+                }
+
+                toastEl.style.display = 'block';
+
+            } catch (err) {
+                console.error("Failed to fetch drink recommendation:", err);
+                toastEl.style.display = 'none';
+            }
+        };
+
+        const btnDismiss = document.getElementById('btnDismissDrink');
+        if (btnDismiss) btnDismiss.addEventListener('click', dismissDrinkToast);
+
+        const btnDismissText = document.getElementById('btnDismissDrinkText');
+        if (btnDismissText) btnDismissText.addEventListener('click', dismissDrinkToast);
+
+        const btnAddQuick = document.getElementById('btnAddDrinkQuick');
+        if (btnAddQuick) {
+            btnAddQuick.addEventListener('click', () => {
+                if (!currentDrinkRecommendation) return;
+
+                const drink = currentDrinkRecommendation;
+                const cart = CustomerApi.getCart();
+                const inCart = cart.filter(i => String(i.id) === String(drink.id)).reduce((s, i) => s + (Number(i.qty) || 0), 0);
+                if (typeof drink.stock === 'number' && inCart + 1 > drink.stock) {
+                    alert(`Sorry, ${drink.name} is out of stock.`);
+                    dismissDrinkToast();
+                    return;
+                }
+
+                let selectedMods = [];
+                document.querySelectorAll('.quick-drink-mod-radio:checked').forEach(r => {
+                    selectedMods.push(`${r.getAttribute('data-section')}: ${r.value}`);
+                });
+                const custStr = selectedMods.join(', ');
+
+                const remarkInput = document.getElementById('drinkCrossSellRemark');
+                const textNotes = (remarkInput?.value || '').trim();
+
+                let cartItem = { ...drink };
+                let suffix = [];
+                if (custStr) suffix.push(custStr);
+                if (textNotes) suffix.push(textNotes);
+                if (suffix.length > 0) {
+                    cartItem.name = `${cartItem.name} (${suffix.join(' | ')})`;
+                }
+                cartItem.customizations = custStr;
+                cartItem.notes = textNotes;
+
+                btnAddQuick.disabled = true;
+                btnAddQuick.innerHTML = '<i class="bi bi-check2"></i> Added!';
+
+                CustomerApi.addToCart(cartItem);
+                updateCartBadge();
+
+                if (window.renderRecommendations) {
+                    window.renderRecommendations();
+                }
+
+                try {
+                    let dismissed = JSON.parse(sessionStorage.getItem('dismissed_drink_ids') || '[]');
+                    if (!dismissed.includes(drink.id)) {
+                        dismissed.push(drink.id);
+                        sessionStorage.setItem('dismissed_drink_ids', JSON.stringify(dismissed));
+                    }
+                } catch(e) {}
+
+                if (remarkInput) {
+                    remarkInput.value = '';
+                }
+
+                setTimeout(() => {
+                    const toastEl = document.getElementById('drinkCrossSellToast');
+                    if (toastEl) toastEl.style.display = 'none';
+                    btnAddQuick.disabled = false;
+                    btnAddQuick.innerHTML = '<i class="bi bi-plus-circle me-1"></i> Add Drink';
+                }, 600);
+            });
         }
+
+        window.showDrinkRecommendation = showDrinkRecommendation;
+        window.dismissDrinkToast = dismissDrinkToast;
+
+        await window.renderRecommendations();
     }
 
     // ---------------------------------------------------------
