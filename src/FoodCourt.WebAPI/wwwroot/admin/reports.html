@@ -118,13 +118,121 @@
                     </div>
                 </div>
             </div>
+
+            <!-- AI Association Analytics Section -->
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                                    <i class="bi bi-robot me-1"></i> Apriori AI Engine
+                                </span>
+                                <h5 class="fw-bold m-0 text-dark">Market Basket & Association Analytics</h5>
+                            </div>
+                            <div class="text-muted small mt-1">
+                                Empirical item co-occurrence patterns mined from historical customer baskets to uncover cross-selling and combo meal opportunities.
+                            </div>
+                        </div>
+                        <div class="text-end mt-2 mt-md-0">
+                            <span class="badge bg-light text-secondary border px-3 py-2" id="aiModelTrainedBadge">
+                                <i class="bi bi-clock-history me-1"></i> Model Last Trained: <span id="aiModelTrainedDate">Loading...</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Summary KPIs Row -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-sm-6 col-lg-3">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <div class="text-muted small fw-semibold text-uppercase">Active Association Rules</div>
+                                <div class="h4 fw-bold mb-0 text-dark" id="aiStatTotalRules">-</div>
+                                <div class="text-muted small">Mined transaction pairings</div>
+                            </div>
+                        </div>
+                        <div class="col-sm-6 col-lg-3">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <div class="text-muted small fw-semibold text-uppercase">Highest Lift Multiplier</div>
+                                <div class="h4 fw-bold mb-0 text-primary" id="aiStatHighestLift">-</div>
+                                <div class="text-muted small text-truncate" id="aiStatHighestLiftLabel">Strongest affinity</div>
+                            </div>
+                        </div>
+                        <div class="col-sm-6 col-lg-3">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <div class="text-muted small fw-semibold text-uppercase">Average Confidence</div>
+                                <div class="h4 fw-bold mb-0 text-success" id="aiStatAvgConfidence">-</div>
+                                <div class="text-muted small">Conditional co-purchase rate</div>
+                            </div>
+                        </div>
+                        <div class="col-sm-6 col-lg-3">
+                            <div class="p-3 bg-light rounded-3 border">
+                                <div class="text-muted small fw-semibold text-uppercase">Combo Opportunities</div>
+                                <div class="h4 fw-bold mb-0 text-warning" id="aiStatComboCount">-</div>
+                                <div class="text-muted small">High-lift food & beverage pairs</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Educational Callout / Disclaimer -->
+                    <div class="alert alert-light border small text-muted mb-3 d-flex align-items-start gap-2">
+                        <i class="bi bi-info-circle-fill text-primary mt-1"></i>
+                        <div>
+                            <strong>Understanding Apriori Association Metrics:</strong>
+                            <strong>Support</strong> is the % of total transactions containing both items.
+                            <strong>Confidence</strong> is the probability that a customer purchases the recommended item given that they selected the antecedent item.
+                            <strong>Lift &gt; 1.0</strong> demonstrates genuine buying affinity beyond random chance.
+                            <div class="mt-1 text-secondary fst-italic">
+                                Note: These association rules reflect the trained order basket dataset and are independent of SQL daily/monthly financial date filters.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Filter / Search Row -->
+                    <div class="row mb-3 align-items-center">
+                        <div class="col-md-6">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                                <input type="text" class="form-control border-start-0 table-search-input" data-table-target="#aiAssociationTable" placeholder="Search dish pairs, categories, or combo ideas...">
+                            </div>
+                        </div>
+                        <div class="col-md-6 text-md-end text-muted small mt-2 mt-md-0">
+                            Sorted deterministically by <strong>Lift (Highest First)</strong>
+                        </div>
+                    </div>
+
+                    <!-- Association Rules & Combo Opportunities Table -->
+                    <div class="table-responsive pos-table-wrapper" style="max-height: 480px; overflow-y: auto;">
+                        <table class="table table-hover align-middle mb-0" id="aiAssociationTable">
+                            <thead class="table-light sticky-top">
+                                <tr>
+                                    <th style="width: 25%;">Item Pair (Antecedent &rarr; Consequent)</th>
+                                    <th style="width: 14%;">Pairing Type</th>
+                                    <th style="width: 10%;" class="text-center">Support</th>
+                                    <th style="width: 10%;" class="text-center">Confidence</th>
+                                    <th style="width: 9%;" class="text-center">Lift</th>
+                                    <th style="width: 32%;">Actionable Insight & Combo Opportunity</th>
+                                </tr>
+                            </thead>
+                            <tbody id="aiAssociationTbody">
+                                <tr>
+                                    <td colspan="6" class="text-center py-4 text-muted">
+                                        <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                                        Loading AI Association Analytics...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
         </main>
     </div>
 
     <!-- Client-side Logic -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="/js/admin-ui.js?v=5"></script>
+    <script src="/js/admin-ui.js?v=6"></script>
     <script>
         document.addEventListener('DOMContentLoaded', async () => {
             const user = await AdminApi.checkAuth();
@@ -160,6 +268,7 @@
             
             // Automatically generate report on load
             generateReport();
+            loadAssociationAnalytics();
         });
 
         let currentChart = null;
@@ -284,6 +393,84 @@
                 btn.textContent = "Generate Report";
             }
         }
+
+        async function loadAssociationAnalytics() {
+            const tbody = document.getElementById("aiAssociationTbody");
+            if (!tbody) return;
+
+            try {
+                const data = await AdminApi.getAssociationAnalytics();
+                const rules = data.rules || [];
+
+                document.getElementById("aiStatTotalRules").textContent = data.totalRules || 0;
+
+                if (data.summary) {
+                    if (data.summary.strongestRule) {
+                        document.getElementById("aiStatHighestLift").textContent = data.summary.strongestRule.liftMultiplier.toFixed(2) + 'x';
+                        document.getElementById("aiStatHighestLiftLabel").textContent = `${data.summary.strongestRule.antecedentName} + ${data.summary.strongestRule.consequentName}`;
+                    } else {
+                        document.getElementById("aiStatHighestLift").textContent = 'N/A';
+                    }
+
+                    document.getElementById("aiStatAvgConfidence").textContent = (data.summary.averageConfidence || 0).toFixed(1) + '%';
+
+                    if (data.summary.modelLastTrained) {
+                        const trainedDate = new Date(data.summary.modelLastTrained);
+                        document.getElementById("aiModelTrainedDate").textContent = trainedDate.toLocaleString('en-GB', {
+                            day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+                        });
+                    } else {
+                        document.getElementById("aiModelTrainedDate").textContent = "Available";
+                    }
+                }
+
+                const comboRules = rules.filter(r => r.liftMultiplier >= 1.0);
+                document.getElementById("aiStatComboCount").textContent = comboRules.length;
+
+                if (rules.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No association rules found. Run training in the <a href="/admin/ai.html" class="fw-semibold">AI Engine</a> page to discover patterns.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = rules.map(r => {
+                    const liftBadgeClass = r.liftMultiplier >= 2.0 ? 'bg-success' : (r.liftMultiplier > 1.0 ? 'bg-primary' : 'bg-secondary');
+                    const isFandB = r.antecedentCategory.toLowerCase().includes('drink') || r.consequentCategory.toLowerCase().includes('drink') ||
+                                    r.antecedentCategory.toLowerCase().includes('beverage') || r.consequentCategory.toLowerCase().includes('beverage');
+                    const typeBadge = isFandB
+                        ? '<span class="badge bg-info-subtle text-info border border-info-subtle"><i class="bi bi-cup-straw me-1"></i>Food + Drink</span>'
+                        : '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle"><i class="bi bi-egg-fried me-1"></i>Food Pairing</span>';
+
+                    return `<tr>
+                        <td>
+                            <div class="fw-bold text-dark">${r.antecedentName}</div>
+                            <div class="small text-muted"><i class="bi bi-arrow-right-short text-primary fs-6 align-middle"></i> Recommends: <span class="fw-semibold text-primary">${r.consequentName}</span></div>
+                        </td>
+                        <td>
+                            ${typeBadge}
+                            ${r.isCrossVendor ? '<div class="small text-warning mt-1"><i class="bi bi-shop me-1"></i>Cross-Vendor</div>' : ''}
+                        </td>
+                        <td class="text-center">
+                            <span class="fw-semibold">${r.supportPercent.toFixed(1)}%</span>
+                        </td>
+                        <td class="text-center">
+                            <span class="fw-semibold text-success">${r.confidencePercent.toFixed(1)}%</span>
+                        </td>
+                        <td class="text-center">
+                            <span class="badge ${liftBadgeClass} px-2 py-1">${r.liftMultiplier.toFixed(2)}x</span>
+                        </td>
+                        <td>
+                            <div class="small text-dark mb-1"><i class="bi bi-lightbulb text-warning me-1"></i> ${r.interpretation}</div>
+                            <div class="small text-muted fst-italic"><i class="bi bi-tag-fill text-secondary me-1"></i> <strong>Combo Suggestion:</strong> ${r.comboSuggestion}</div>
+                        </td>
+                    </tr>`;
+                }).join('');
+
+            } catch (err) {
+                console.error("Failed to load AI association analytics", err);
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger"><i class="bi bi-exclamation-triangle me-1"></i> Unable to load association analytics: ${err.message || 'Error'}</td></tr>`;
+            }
+        }
+
     </script>
 </body>
 </html>

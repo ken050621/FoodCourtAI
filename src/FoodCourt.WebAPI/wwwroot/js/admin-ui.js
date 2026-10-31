@@ -263,6 +263,15 @@ const AdminApi = {
         return await res.json();
     },
 
+    getAssociationAnalytics: async function() {
+        const res = await fetch('/api/admin/reports/association-analytics', { cache: 'no-store' });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to fetch AI association analytics');
+        }
+        return await res.json();
+    },
+
     getTables: async function() {
         const res = await fetch('/api/table');
         if (!res.ok) throw new Error('Failed to fetch tables');

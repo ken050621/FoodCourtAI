@@ -113,5 +113,123 @@ namespace FoodCourt.WebAPI.Controllers
 
             return Ok(vendorData);
         }
+
+        [HttpGet("association-analytics")]
+        public async Task<IActionResult> GetAssociationAnalytics()
+        {
+            var rawRules = await _context.AssociationRules
+                .Include(r => r.AntecedentItem)
+                    .ThenInclude(a => a!.Vendor)
+                .Include(r => r.ConsequentItem)
+                    .ThenInclude(c => c!.Vendor)
+                .OrderByDescending(r => r.Lift)
+                .ThenByDescending(r => r.Confidence)
+                .ToListAsync();
+
+            if (!rawRules.Any())
+            {
+                return Ok(new
+                {
+                    totalRules = 0,
+                    summary = new
+                    {
+                        totalRules = 0,
+                        strongestRule = (object?)null,
+                        averageLift = 0.0,
+                        averageConfidence = 0.0,
+                        modelLastTrained = (DateTime?)null
+                    },
+                    rules = Array.Empty<object>()
+                });
+            }
+
+            var rules = rawRules.Select(r =>
+            {
+                var antecedentName = r.AntecedentItem?.Name ?? "Unknown Item";
+                var consequentName = r.ConsequentItem?.Name ?? "Unknown Item";
+                var antecedentCat = r.AntecedentItem?.Category ?? "General";
+                var consequentCat = r.ConsequentItem?.Category ?? "General";
+                var antecedentPrice = r.AntecedentItem?.Price ?? 0m;
+                var consequentPrice = r.ConsequentItem?.Price ?? 0m;
+                var antecedentVendor = r.AntecedentItem?.Vendor?.VendorName ?? "Unknown Vendor";
+                var consequentVendor = r.ConsequentItem?.Vendor?.VendorName ?? "Unknown Vendor";
+
+                var supportPercent = Math.Round((double)r.Support * 100, 2);
+                var confidencePercent = Math.Round((double)r.Confidence * 100, 2);
+                var liftVal = Math.Round((double)r.Lift, 2);
+
+                // Plain-English Interpretation
+                string interpretation;
+                if (liftVal > 1.0)
+                {
+                    interpretation = $"Customers who buy '{antecedentName}' are {liftVal:F2}x more likely to also purchase '{consequentName}' ({confidencePercent:F1}% confidence).";
+                }
+                else if (Math.Abs(liftVal - 1.0) < 0.05)
+                {
+                    interpretation = $"Purchasing '{antecedentName}' has an independent co-occurrence with '{consequentName}' (baseline purchase frequency).";
+                }
+                else
+                {
+                    interpretation = $"Customers who buy '{antecedentName}' are less likely to purchase '{consequentName}' ({liftVal:F2}x lift).";
+                }
+
+                // Suggested Combo Opportunity
+                string comboSuggestion;
+                var isAntecedentDrink = antecedentCat.Equals("Drink", StringComparison.OrdinalIgnoreCase) || antecedentCat.Equals("Beverage", StringComparison.OrdinalIgnoreCase);
+                var isConsequentDrink = consequentCat.Equals("Drink", StringComparison.OrdinalIgnoreCase) || consequentCat.Equals("Beverage", StringComparison.OrdinalIgnoreCase);
+
+                if (isAntecedentDrink || isConsequentDrink)
+                {
+                    comboSuggestion = $"Value Beverage Combo: Bundle '{antecedentName}' and '{consequentName}' with a meal discount to drive drink attachment.";
+                }
+                else
+                {
+                    comboSuggestion = $"Dish Pairing Combo: Package '{antecedentName}' + '{consequentName}' as a recommended set meal to increase basket size.";
+                }
+
+                var isCrossVendor = r.AntecedentItem != null && r.ConsequentItem != null && r.AntecedentItem.VendorId != r.ConsequentItem.VendorId;
+
+                return new
+                {
+                    ruleId = r.RuleId,
+                    antecedentItemId = r.AntecedentItemId,
+                    antecedentName,
+                    antecedentCategory = antecedentCat,
+                    antecedentPrice,
+                    antecedentVendor,
+                    consequentItemId = r.ConsequentItemId,
+                    consequentName,
+                    consequentCategory = consequentCat,
+                    consequentPrice,
+                    consequentVendor,
+                    support = r.Support,
+                    supportPercent,
+                    confidence = r.Confidence,
+                    confidencePercent,
+                    lift = r.Lift,
+                    liftMultiplier = liftVal,
+                    interpretation,
+                    comboSuggestion,
+                    isCrossVendor,
+                    updatedAt = r.UpdatedAt
+                };
+            }).ToList();
+
+            var summary = new
+            {
+                totalRules = rules.Count,
+                strongestRule = rules.FirstOrDefault(),
+                averageLift = Math.Round(rules.Average(r => r.liftMultiplier), 2),
+                averageConfidence = Math.Round(rules.Average(r => r.confidencePercent), 2),
+                modelLastTrained = rawRules.Max(r => (DateTime?)r.UpdatedAt)
+            };
+
+            return Ok(new
+            {
+                totalRules = rules.Count,
+                summary,
+                rules
+            });
+        }
     }
 }
