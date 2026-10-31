@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Text.Json;
 using FoodCourt.WebAPI.Options;
@@ -9,98 +10,175 @@ namespace FoodCourt.WebAPI.Services
     {
         private readonly HttpClient _httpClient;
         private readonly ToyyibPayOptions _options;
+        private readonly ILogger<ToyyibPayService> _logger;
 
-        public ToyyibPayService(HttpClient httpClient, IOptions<ToyyibPayOptions> options)
+        public ToyyibPayService(HttpClient httpClient, IOptions<ToyyibPayOptions> options, ILogger<ToyyibPayService> logger)
         {
             _httpClient = httpClient;
             _options = options.Value;
+            _logger = logger;
         }
 
-        public async Task<(bool Success, string? BillCode, string? PaymentUrl)> CreateBillAsync(Order order, string returnUrl, string callbackUrl)
+        public async Task<(bool Success, string? BillCode, string? PaymentUrl, string? ErrorMessage)> CreateBillAsync(Order order, string returnUrl, string callbackUrl)
         {
             if (string.IsNullOrEmpty(_options.SecretKey) || string.IsNullOrEmpty(_options.CategoryCode))
             {
-                return (false, null, null);
+                return (false, null, null, "ToyyibPay credentials are not configured in User Secrets or appsettings.");
             }
 
-            var formData = new MultipartFormDataContent();
-            formData.Add(new StringContent(_options.SecretKey), "userSecretKey");
-            formData.Add(new StringContent(_options.CategoryCode), "categoryCode");
-            formData.Add(new StringContent($"FoodCourt Order {order.OrderId}"), "billName");
-            formData.Add(new StringContent($"Payment for Order #{order.OrderId} at Table {order.Table?.TableNumber ?? "Unknown"}"), "billDescription");
-            formData.Add(new StringContent("1"), "billPriceSetting");
-            formData.Add(new StringContent("1"), "billPayorInfo");
-            
+            // Bill name: up to 30 chars
+            string billName = $"FoodCourt Order {order.OrderId}";
+            if (billName.Length > 30) billName = billName.Substring(0, 30);
+
+            // Bill description: up to 100 chars
+            string tableLabel = order.Table?.TableNumber ?? (order.TableId > 0 ? order.TableId.ToString() : "Counter");
+            string billDesc = $"Payment for Order #{order.OrderId} (Table {tableLabel})";
+            if (billDesc.Length > 100) billDesc = billDesc.Substring(0, 100);
+
             // Convert to cents
             long amountInCents = (long)(order.TotalAmount * 100);
-            formData.Add(new StringContent(amountInCents.ToString()), "billAmount");
-            
-            formData.Add(new StringContent(returnUrl), "billReturnUrl");
-            formData.Add(new StringContent(callbackUrl), "billCallbackUrl");
-            formData.Add(new StringContent(order.OrderId.ToString()), "billExternalReferenceNo");
-            
-            // Dummy payor info to satisfy billPayorInfo=1
-            formData.Add(new StringContent("Customer"), "billTo");
-            formData.Add(new StringContent("customer@example.com"), "billEmail");
-            formData.Add(new StringContent("0123456789"), "billPhone");
+
+            // Dynamic customer payor info
+            string payorName = order.Customer?.Username ?? (!string.IsNullOrWhiteSpace(order.Table?.TableNumber) ? $"Table {order.Table.TableNumber}" : "FoodCourt Guest");
+            string payorEmail = !string.IsNullOrWhiteSpace(order.Customer?.Username) ? $"{order.Customer.Username}@foodcourt.local" : "guest@foodcourt.local";
+            string payorPhone = "0123456789";
+
+            var postData = new Dictionary<string, string>
+            {
+                { "userSecretKey", _options.SecretKey },
+                { "categoryCode", _options.CategoryCode },
+                { "billName", billName },
+                { "billDescription", billDesc },
+                { "billPriceSetting", "1" },
+                { "billPayorInfo", "1" },
+                { "billAmount", amountInCents.ToString() },
+                { "billReturnUrl", returnUrl },
+                { "billCallbackUrl", callbackUrl },
+                { "billExternalReferenceNo", order.OrderId.ToString() },
+                { "billTo", payorName },
+                { "billEmail", payorEmail },
+                { "billPhone", payorPhone },
+                { "enableEwallet", "1" }
+            };
+
+            var content = new FormUrlEncodedContent(postData);
 
             try
             {
-                var response = await _httpClient.PostAsync($"{_options.BaseUrl}/index.php/api/createBill", formData);
-                
+                var baseUrl = _options.BaseUrl.TrimEnd('/');
+                var response = await _httpClient.PostAsync($"{baseUrl}/index.php/api/createBill", content);
+                var responseString = await response.Content.ReadAsStringAsync();
+                var trimmedResponse = responseString.Trim();
+
                 if (response.IsSuccessStatusCode)
                 {
-                    var responseString = await response.Content.ReadAsStringAsync();
-                    var jsonResponse = JsonSerializer.Deserialize<List<Dictionary<string, string>>>(responseString);
-                    
-                    if (jsonResponse != null && jsonResponse.Count > 0 && jsonResponse[0].ContainsKey("BillCode"))
+                    try
                     {
-                        var billCode = jsonResponse[0]["BillCode"];
-                        var paymentUrl = $"{_options.BaseUrl}/{billCode}";
-                        return (true, billCode, paymentUrl);
+                        using var doc = JsonDocument.Parse(trimmedResponse);
+                        if (doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.GetArrayLength() > 0)
+                        {
+                            var first = doc.RootElement[0];
+                            if (first.TryGetProperty("BillCode", out var codeProp))
+                            {
+                                var billCode = codeProp.GetString();
+                                if (!string.IsNullOrEmpty(billCode))
+                                {
+                                    var paymentUrl = $"{baseUrl}/{billCode}";
+                                    return (true, billCode, paymentUrl, null);
+                                }
+                            }
+
+                            if (first.TryGetProperty("msg", out var msgProp))
+                            {
+                                return (false, null, null, msgProp.GetString());
+                            }
+                        }
+                    }
+                    catch
+                    {
+                        var jsonResponse = JsonSerializer.Deserialize<List<Dictionary<string, string>>>(trimmedResponse);
+                        if (jsonResponse != null && jsonResponse.Count > 0)
+                        {
+                            if (jsonResponse[0].TryGetValue("BillCode", out var billCode) && !string.IsNullOrEmpty(billCode))
+                            {
+                                var paymentUrl = $"{baseUrl}/{billCode}";
+                                return (true, billCode, paymentUrl, null);
+                            }
+                            if (jsonResponse[0].TryGetValue("msg", out var msg))
+                            {
+                                return (false, null, null, msg);
+                            }
+                        }
                     }
                 }
-                
-                return (false, null, null);
+
+                string safeError = trimmedResponse.Replace(_options.SecretKey, "[REDACTED]");
+                return (false, null, null, $"Gateway response: {safeError}");
             }
-            catch
+            catch (Exception ex)
             {
-                return (false, null, null);
+                _logger.LogError(ex, "Exception calling ToyyibPay createBill for Order #{OrderId}", order.OrderId);
+                return (false, null, null, ex.Message);
             }
         }
 
         public async Task<bool> VerifyPaymentAsync(string billCode)
         {
-            if (string.IsNullOrEmpty(_options.SecretKey) || string.IsNullOrEmpty(_options.CategoryCode))
+            if (string.IsNullOrEmpty(_options.SecretKey) || string.IsNullOrEmpty(billCode))
             {
                 return false;
             }
 
-            var formData = new MultipartFormDataContent();
-            formData.Add(new StringContent(_options.SecretKey), "userSecretKey");
-            formData.Add(new StringContent(billCode), "billCode");
+            var postData = new Dictionary<string, string>
+            {
+                { "userSecretKey", _options.SecretKey },
+                { "billCode", billCode }
+            };
+
+            var content = new FormUrlEncodedContent(postData);
 
             try
             {
-                var response = await _httpClient.PostAsync($"{_options.BaseUrl}/index.php/api/getBillTransactions", formData);
+                var baseUrl = _options.BaseUrl.TrimEnd('/');
+                var response = await _httpClient.PostAsync($"{baseUrl}/index.php/api/getBillTransactions", content);
                 
                 if (response.IsSuccessStatusCode)
                 {
                     var responseString = await response.Content.ReadAsStringAsync();
+                    var trimmedResponse = responseString.Trim();
                     
-                    // The API returns an array of transaction objects if paid.
-                    // For example: [{"billpaymentStatus":"1"}]
-                    // If it returns an empty array or no successful status, it's not paid.
-                    if (responseString.Contains("\"billpaymentStatus\":\"1\""))
+                    try
                     {
-                        return true;
+                        using var doc = JsonDocument.Parse(trimmedResponse);
+                        if (doc.RootElement.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (var elem in doc.RootElement.EnumerateArray())
+                            {
+                                if (elem.TryGetProperty("billpaymentStatus", out var statusProp))
+                                {
+                                    var statusVal = statusProp.ValueKind == JsonValueKind.Number ? statusProp.GetInt32().ToString() : statusProp.GetString();
+                                    if (statusVal == "1")
+                                    {
+                                        return true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    catch
+                    {
+                        if (trimmedResponse.Contains("\"billpaymentStatus\":\"1\"") || trimmedResponse.Contains("\"billpaymentStatus\":1"))
+                        {
+                            return true;
+                        }
                     }
                 }
-                
+
                 return false;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Error verifying payment with ToyyibPay for BillCode {BillCode}", billCode);
                 return false;
             }
         }

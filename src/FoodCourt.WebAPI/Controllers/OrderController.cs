@@ -13,11 +13,13 @@ namespace FoodCourt.WebAPI.Controllers
     {
         private readonly FoodCourtDbContext _context;
         private readonly Services.ToyyibPayService _toyyibPayService;
+        private readonly ILogger<OrderController> _logger;
 
-        public OrderController(FoodCourtDbContext context, Services.ToyyibPayService toyyibPayService)
+        public OrderController(FoodCourtDbContext context, Services.ToyyibPayService toyyibPayService, ILogger<OrderController> logger)
         {
             _context = context;
             _toyyibPayService = toyyibPayService;
+            _logger = logger;
         }
 
         // POST: api/order
@@ -65,23 +67,31 @@ namespace FoodCourt.WebAPI.Controllers
             string initialPaymentStatus = paymentMethod == "cash" ? "Pending" : "Pending"; // FPX starts as Pending. User requested Cash to become appropriate cash state (we'll keep it Pending for vendor to collect). Actually, let's keep it "Pending" for both to start, but for cash we won't call ToyyibPay. Wait, let's use "Paid" for cash if requested, but "Pending" is safer. The user said: "PaymentStatus can become Paid/appropriate cash state". I'll use "Pending".
 
             int? customerId = null;
-            if (User.Identity.IsAuthenticated && User.IsInRole("Customer"))
+            if (User.Identity?.IsAuthenticated == true && User.IsInRole("Customer"))
             {
                 var idClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                 if (int.TryParse(idClaim, out int cid)) customerId = cid;
             }
 
-            // 4. Create Main Order
-            var order = new Order
+            // 4. Create Main Order inside transactional scope
+            using var dbTransaction = await _context.Database.BeginTransactionAsync();
+            try
             {
-                TableId = table.TableId,
-                CustomerId = customerId,
-                CreatedAt = DateTime.UtcNow,
-                PaymentMethod = paymentMethod,
-                PaymentStatus = initialPaymentStatus
-            };
-            _context.Orders.Add(order);
-            await _context.SaveChangesAsync();
+                var order = new Order
+                {
+                    TableId = table.TableId,
+                    Table = table,
+                    CustomerId = customerId,
+                    CreatedAt = DateTime.UtcNow,
+                    PaymentMethod = paymentMethod,
+                    PaymentStatus = initialPaymentStatus
+                };
+                if (customerId.HasValue)
+                {
+                    order.Customer = await _context.SystemUsers.FindAsync(customerId.Value);
+                }
+                _context.Orders.Add(order);
+                await _context.SaveChangesAsync();
 
             // 5. Group items by Vendor
             var itemsWithVendor = request.Items.Select(reqItem => new
@@ -148,29 +158,41 @@ namespace FoodCourt.WebAPI.Controllers
             await _context.SaveChangesAsync();
 
             // 6. Handle ToyyibPay if FPX
-            string? paymentUrl = null;
-            if (paymentMethod == "fpx")
-            {
-                string baseUrl = $"{Request.Scheme}://{Request.Host}";
-                string returnUrl = $"{baseUrl}/customer/confirmation.html?order_id={order.OrderId}";
-                string callbackUrl = $"{baseUrl}/api/payment/callback"; // To be implemented in Stage B
+                string? paymentUrl = null;
+                if (paymentMethod == "fpx")
+                {
+                    string baseUrl = $"{Request.Scheme}://{Request.Host}";
+                    string returnUrl = $"{baseUrl}/api/payment/return?order_id={order.OrderId}";
+                    string callbackUrl = $"{baseUrl}/api/payment/callback";
 
-                var (success, billCode, url) = await _toyyibPayService.CreateBillAsync(order, returnUrl, callbackUrl);
-                
-                if (success)
-                {
-                    order.ToyyibPayBillCode = billCode;
-                    paymentUrl = url;
-                    await _context.SaveChangesAsync();
+                    var (success, billCode, url, errorMessage) = await _toyyibPayService.CreateBillAsync(order, returnUrl, callbackUrl);
+                    
+                    if (success)
+                    {
+                        order.ToyyibPayBillCode = billCode;
+                        paymentUrl = url;
+                        await _context.SaveChangesAsync();
+                    }
+                    else
+                    {
+                        // Gateway rejected bill creation or keys unconfigured:
+                        // Rollback entire transaction so no order is saved and stock is restored.
+                        await dbTransaction.RollbackAsync();
+                        _logger.LogWarning("ToyyibPay bill creation failed for Order #{OrderId}: {Error}", order.OrderId, errorMessage);
+                        return StatusCode(500, new { message = $"Failed to initialize payment with ToyyibPay: {errorMessage}" });
+                    }
                 }
-                else
-                {
-                    // If ToyyibPay fails, log or handle safely. Do NOT tell customer it succeeded.
-                    return StatusCode(500, new { message = "Failed to initialize payment with ToyyibPay. Please try again." });
-                }
+
+                // Commit transaction for cash or successful FPX
+                await dbTransaction.CommitAsync();
+
+                return Ok(new { orderId = order.OrderId, total = grandTotal, status = order.PaymentStatus, paymentUrl = paymentUrl });
             }
-
-            return Ok(new { orderId = order.OrderId, total = grandTotal, status = order.PaymentStatus, paymentUrl = paymentUrl });
+            catch (Exception ex)
+            {
+                await dbTransaction.RollbackAsync();
+                return StatusCode(500, new { message = "An error occurred while placing the order.", error = ex.Message });
+            }
         }
 
         // GET: api/order/{orderId}
