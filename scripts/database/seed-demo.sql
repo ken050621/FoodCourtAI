@@ -72,26 +72,26 @@ VALUES
     -- Vendor 1: Pak Ali Nasi Lemak
     (1,  1, 'Nasi Lemak Ayam Berempah',      'Main',     'Fragrant coconut rice served with crispy spiced chicken, sambal, egg, and peanuts.', 12.00, '/images/menu/nasi-lemak-ayam-berempah.jpg', true, 50),
     (2,  1, 'Nasi Lemak Biasa',              'Main',     'Traditional fragrant coconut rice served with boiled egg, roasted peanuts, and sambal.', 5.00,  '/images/menu/nasi-lemak-biasa.jpg', true, 80),
-    (3,  1, 'Curry Chicken Rice',            'Main',     'Tender chicken slow-cooked in rich aromatic Malaysian coconut curry gravy.',            11.00, '/images/menu/curry-chicken-rice.jpg', true, 40),
+    (3,  1, 'Curry Chicken Rice',            'Main',     'Tender chicken slow-cooked in rich aromatic Malaysian coconut curry gravy.',            11.00, '/images/menu/claypot-chicken-rice.jpg', true, 40),
 
     -- Vendor 2: Ah Keong Chicken Rice
     (4,  2, 'Hainanese Steamed Chicken Rice', 'Main',    'Silky poached chicken served with seasoned chicken rice and house ginger-chili sauce.',  10.00, '/images/menu/hainanese-steamed-chicken-rice.jpg', true, 60),
     (5,  2, 'Roasted Chicken Rice',           'Main',    'Crispy golden roasted chicken served with aromatic fragrant rice and savory soup.',     10.00, '/images/menu/roasted-chicken-rice.jpg', true, 60),
 
     -- Vendor 3: Uncle Bob Western Grill
-    (6,  3, 'Chicken Chop',                  'Main',     'Pan-grilled succulent chicken thigh served with crinkle-cut fries and fresh coleslaw.',  15.00, '/images/menu/chicken-chop.jpg', true, 45),
+    (6,  3, 'Chicken Chop',                  'Main',     'Pan-grilled succulent chicken thigh served with crinkle-cut fries and fresh coleslaw.',  15.00, '/images/menu/chicken-chop-with-black-pepper-sauce.jpg', true, 45),
     (7,  3, 'Fish and Chips',                'Main',     'Golden battered white fish fillet served with tartar sauce, lemon wedge, and fries.',     16.00, '/images/menu/fish-and-chips.jpg', true, 30),
-    (8,  3, 'Classic Beef Burger',           'Main',     'Grilled Australian beef patty topped with lettuce, fresh tomatoes, and special sauce.',  12.00, '/images/menu/classic-beef-burger.jpg', true, 40),
-    (9,  3, 'Cheese Burger',                 'Main',     'Juicy beef patty layered with melted cheddar cheese, pickles, and brioche bun.',         13.50, '/images/menu/cheese-burger.jpg', true, 40),
-    (10, 3, 'Spaghetti Bolognese',           'Main',     'Al dente spaghetti tossed in slow-simmered minced meat tomato marinara sauce.',          14.00, '/images/menu/spaghetti-bolognese.jpg', true, 35),
+    (8,  3, 'Classic Beef Burger',           'Main',     'Grilled Australian beef patty topped with lettuce, fresh tomatoes, and special sauce.',  12.00, '/images/menu/grilled-lamb-chop.jpg', true, 40),
+    (9,  3, 'Cheese Burger',                 'Main',     'Juicy beef patty layered with melted cheddar cheese, pickles, and brioche bun.',         13.50, '/images/menu/cheesy-french-fries.jpg', true, 40),
+    (10, 3, 'Spaghetti Bolognese',           'Main',     'Al dente spaghetti tossed in slow-simmered minced meat tomato marinara sauce.',          14.00, '/images/menu/sizzling-yee-mee-with-egg.jpg', true, 35),
 
     -- Vendor 4: Kopitiam Beverage & Kopi
-    (11, 4, 'Teh Tarik',                     'Beverage', 'Traditional pulled Malaysian milk tea with rich frothy crown.',                           2.50,  '/images/menu/teh-tarik.jpg', true, 500),
-    (12, 4, 'Iced Kopi',                     'Beverage', 'Aromatic roasted Nanyang coffee brewed with condensed milk over crushed ice.',          3.00,  '/images/menu/iced-kopi.jpg', true, 500),
-    (13, 4, 'Iced Milo',                     'Beverage', 'Malaysian favourite chocolate malt beverage, chilled and refreshing.',                   3.50,  '/images/menu/iced-milo.jpg', true, 500),
-    (14, 4, 'Iced Lemon Tea',                'Beverage', 'Brewed black tea infused with real fresh calamansi lemon slices.',                        3.00,  '/images/menu/iced-lemon-tea.jpg', true, 500),
-    (15, 4, 'Vanilla Ice Cream',             'Dessert',  'Creamy double-scoop vanilla bean ice cream served with wafer stick.',                    4.50,  '/images/menu/vanilla-ice-cream.jpg', true, 60),
-    (16, 4, 'Chocolate Waffle',              'Dessert',  'Warm Belgian waffle topped with rich Belgian chocolate drizzle and sugar dust.',         6.00,  '/images/menu/chocolate-waffle.jpg', true, 40)
+    (11, 4, 'Teh Tarik',                     'Beverage', 'Traditional pulled Malaysian milk tea with rich frothy crown.',                           2.50,  '/images/menu/teh-tarik-iced.jpg', true, 500),
+    (12, 4, 'Iced Kopi',                     'Beverage', 'Aromatic roasted Nanyang coffee brewed with condensed milk over crushed ice.',          3.00,  '/images/menu/kopi-o-ice.jpg', true, 500),
+    (13, 4, 'Iced Milo',                     'Beverage', 'Malaysian favourite chocolate malt beverage, chilled and refreshing.',                   3.50,  '/images/menu/iced-milo-milo-peng.jpg', true, 500),
+    (14, 4, 'Iced Lemon Tea',                'Beverage', 'Brewed black tea infused with real fresh calamansi lemon slices.',                        3.00,  '/images/menu/fresh-calamansi-lime-juice.jpg', true, 500),
+    (15, 4, 'Vanilla Ice Cream',             'Dessert',  'Creamy double-scoop vanilla bean ice cream served with wafer stick.',                    4.50,  '/images/menu/mango-snow-ice.jpg', true, 60),
+    (16, 4, 'Chocolate Waffle',              'Dessert',  'Warm Belgian waffle topped with rich Belgian chocolate drizzle and sugar dust.',         6.00,  '/images/menu/garlic-bread-3-pcs.jpg', true, 40)
 ON CONFLICT ("MenuItemId") DO NOTHING;
 
 -- =============================================================================
