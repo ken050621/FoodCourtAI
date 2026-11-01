@@ -294,18 +294,17 @@
         document.addEventListener("DOMContentLoaded", async () => {
             await checkAuth();
             
-            const urlParams = new URLSearchParams(window.location.search);
-            const tableNo = urlParams.get('table');
-            
-            if (tableNo && (!currentUser || currentUser.role !== 'Customer')) {
-                const welcomeModal = new bootstrap.Modal(document.getElementById('tableWelcomeModal'));
-                welcomeModal.show();
+            const isGuest = !currentUser || currentUser.role !== 'Customer';
+            const hasSeen = sessionStorage.getItem('hasSeenMemberModal');
+            if (isGuest && !hasSeen) {
+                sessionStorage.setItem('hasSeenMemberModal', 'true');
+                showAuthModal(true);
             }
         });
 
         function openWelcomeAuth() {
-            bootstrap.Modal.getInstance(document.getElementById('tableWelcomeModal')).hide();
-            showAuthModal();
+            bootstrap.Modal.getInstance(document.getElementById('tableWelcomeModal'))?.hide();
+            showAuthModal(true);
         }
 
         async function checkAuth() {
@@ -324,14 +323,8 @@
             }
         }
 
-        function showAuthModal() {
-            document.getElementById('authError').classList.add('d-none');
-            const authModal = new bootstrap.Modal(document.getElementById('authModal'));
-            authModal.show();
-        }
-
-        function toggleAuthMode() {
-            isAuthRegisterMode = !isAuthRegisterMode;
+        function setAuthMode(registerMode) {
+            isAuthRegisterMode = !!registerMode;
             document.getElementById('authModalTitle').textContent = isAuthRegisterMode ? 'Join FoodCourt Member' : 'Sign In';
             document.getElementById('btnAuthSubmit').textContent = isAuthRegisterMode ? 'Join Now' : 'Sign In';
             document.getElementById('authToggleMode').innerHTML = isAuthRegisterMode ? 'Already a member? <strong class="text-accent">Sign In</strong>' : 'Don\'t have an account? <strong class="text-accent">Join Now</strong>';
@@ -341,18 +334,35 @@
             
             elementsToToggle.forEach(id => {
                 const el = document.getElementById(id);
-                if (isAuthRegisterMode) {
-                    el.classList.remove(dNone);
-                } else {
-                    el.classList.add(dNone);
+                if (el) {
+                    if (isAuthRegisterMode) {
+                        el.classList.remove(dNone);
+                    } else {
+                        el.classList.add(dNone);
+                    }
                 }
             });
 
-            document.getElementById('authError').classList.add(dNone);
-            document.getElementById('authPasswordMismatch').classList.add(dNone);
+            const err = document.getElementById('authError');
+            if (err) err.classList.add(dNone);
+            const mismatchErr = document.getElementById('authPasswordMismatch');
+            if (mismatchErr) mismatchErr.classList.add(dNone);
             if (!isAuthRegisterMode) {
-                document.getElementById('authConfirmPassword').value = '';
+                const pConfirm = document.getElementById('authConfirmPassword');
+                if (pConfirm) pConfirm.value = '';
             }
+        }
+
+        function showAuthModal(isRegister = false) {
+            setAuthMode(isRegister);
+            const err = document.getElementById('authError');
+            if (err) err.classList.add('d-none');
+            const authModal = new bootstrap.Modal(document.getElementById('authModal'));
+            authModal.show();
+        }
+
+        function toggleAuthMode() {
+            setAuthMode(!isAuthRegisterMode);
         }
 
         document.getElementById('authForm')?.addEventListener('submit', async (e) => {
@@ -412,35 +422,16 @@
             }
         }
 
-        function showAuthModal() {
-            document.getElementById('authError').classList.add('d-none');
+        function showAuthModal(isRegister = false) {
+            setAuthMode(isRegister);
+            const err = document.getElementById('authError');
+            if (err) err.classList.add('d-none');
             const authModal = new bootstrap.Modal(document.getElementById('authModal'));
             authModal.show();
         }
 
         function toggleAuthMode() {
-            isAuthRegisterMode = !isAuthRegisterMode;
-            document.getElementById('authModalTitle').textContent = isAuthRegisterMode ? 'Join FoodCourt Member' : 'Sign In';
-            document.getElementById('btnAuthSubmit').textContent = isAuthRegisterMode ? 'Join Now' : 'Sign In';
-            document.getElementById('authToggleMode').innerHTML = isAuthRegisterMode ? 'Already a member? <strong class="text-accent">Sign In</strong>' : 'Don\'t have an account? <strong class="text-accent">Join Now</strong>';
-            
-            const dNone = 'd-none';
-            const elementsToToggle = ['authSubtitle', 'authPromoBanner', 'authConfirmPasswordBlock', 'authPasswordHelp'];
-            
-            elementsToToggle.forEach(id => {
-                const el = document.getElementById(id);
-                if (isAuthRegisterMode) {
-                    el.classList.remove(dNone);
-                } else {
-                    el.classList.add(dNone);
-                }
-            });
-
-            document.getElementById('authError').classList.add(dNone);
-            document.getElementById('authPasswordMismatch').classList.add(dNone);
-            if (!isAuthRegisterMode) {
-                document.getElementById('authConfirmPassword').value = '';
-            }
+            setAuthMode(!isAuthRegisterMode);
         }
 
         document.getElementById('authForm')?.addEventListener('submit', async (e) => {

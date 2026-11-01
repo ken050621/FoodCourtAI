@@ -58,15 +58,18 @@ document.addEventListener("DOMContentLoaded", async function() {
                 }
             });
             document.getElementById('itemModalQtyPlus').addEventListener('click', () => {
-                  if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
-                      if (currentSelectedQty < currentSelectedItem.stock) {
-                          currentSelectedQty++;
-                      }
-                  } else {
-                      currentSelectedQty++;
-                  }
-                  updateModalDisplay();
-              });
+                if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
+                    const existingCart = CustomerApi.getCart();
+                    const currentInCart = existingCart.filter(i => String(i.id) === String(currentSelectedItem.id)).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
+                    const maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
+                    if (currentSelectedQty < maxAddable) {
+                        currentSelectedQty++;
+                    }
+                } else {
+                    currentSelectedQty++;
+                }
+                updateModalDisplay();
+            });
             
             document.getElementById('btnModalAddToCart').addEventListener('click', () => {
                 if (currentSelectedItem) {
@@ -273,19 +276,24 @@ document.addEventListener("DOMContentLoaded", async function() {
             const btnAdd = document.getElementById('btnModalAddToCart');
             const stockWarning = document.getElementById('stockWarning');
             
+            let maxAddable = Infinity;
             if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
-                if (currentSelectedQty > currentSelectedItem.stock) {
-                    currentSelectedQty = currentSelectedItem.stock;
-                }
-                
                 const existingCart = CustomerApi.getCart();
                 const currentInCart = existingCart.filter(i => String(i.id) === String(currentSelectedItem.id)).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
-                const maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
+                maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
+
+                if (currentSelectedQty > maxAddable) {
+                    currentSelectedQty = maxAddable;
+                }
+                
                 const availableToAdd = currentSelectedItem.stock - currentInCart - currentSelectedQty;
 
                 if (stockWarning) {
                     if (currentSelectedItem.stock === 0) {
                         stockWarning.textContent = `Out of stock`;
+                        stockWarning.className = 'text-danger small fw-bold me-3';
+                    } else if (maxAddable <= 0) {
+                        stockWarning.textContent = `0 available to add`;
                         stockWarning.className = 'text-danger small fw-bold me-3';
                     } else if (availableToAdd <= 0) {
                         stockWarning.textContent = `0 available to add`;
@@ -297,27 +305,21 @@ document.addEventListener("DOMContentLoaded", async function() {
                     stockWarning.classList.remove('d-none');
                 }
                 
-                btnPlus.disabled = currentSelectedQty >= currentSelectedItem.stock;
+                if (btnPlus) btnPlus.disabled = currentSelectedQty >= maxAddable;
             } else {
                 if (btnPlus) btnPlus.disabled = false;
             }
 
             document.getElementById('itemModalQty').textContent = currentSelectedQty;
             
-            if (btnMinus) btnMinus.disabled = currentSelectedQty <= 1;
+            if (btnMinus) btnMinus.disabled = currentSelectedQty <= (maxAddable > 0 ? 1 : 0);
             
-            if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
-                const existingCart = CustomerApi.getCart();
-                const currentInCart = existingCart.filter(i => String(i.id) === String(currentSelectedItem.id)).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
-                const maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
-                
-                if (currentSelectedItem.stock === 0) {
-                    if (btnAdd) btnAdd.disabled = true;
+            if (btnAdd) {
+                if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
+                    btnAdd.disabled = maxAddable <= 0 || currentSelectedQty <= 0 || currentSelectedQty > maxAddable;
                 } else {
-                    if (btnAdd) btnAdd.disabled = currentSelectedQty <= 0;
+                    btnAdd.disabled = currentSelectedQty <= 0;
                 }
-            } else {
-                if (btnAdd) btnAdd.disabled = currentSelectedQty <= 0;
             }
             
             const total = (currentSelectedItem.price * currentSelectedQty).toFixed(2);
@@ -330,10 +332,13 @@ document.addEventListener("DOMContentLoaded", async function() {
             if (!currentSelectedItem) { console.log("currentSelectedItem not found"); return; }
             console.log("currentSelectedItem found: " + currentSelectedItem.name);
             
-            currentSelectedQty = 1;
-            if (typeof currentSelectedItem.stock === 'number' && currentSelectedItem.stock === 0) {
-                currentSelectedQty = 0;
+            let maxAddable = Infinity;
+            if (typeof currentSelectedItem.stock === 'number') {
+                const existingCart = CustomerApi.getCart();
+                const currentInCart = existingCart.filter(i => String(i.id) === String(currentSelectedItem.id)).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
+                maxAddable = Math.max(0, currentSelectedItem.stock - currentInCart);
             }
+            currentSelectedQty = maxAddable > 0 ? 1 : 0;
             document.getElementById('itemModalName').textContent = currentSelectedItem.name;
             document.getElementById('itemModalDesc').textContent = currentSelectedItem.description || '';
             document.getElementById('itemModalPrice').textContent = `RM ${currentSelectedItem.price.toFixed(2)}`;
@@ -494,7 +499,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                     currentComboItem1.modifiers.forEach((sec, sIdx) => {
                         let optsHtml = '';
                         sec.options.forEach((opt, oIdx) => {
-                            const isChecked = oIdx === 0 ? 'checked' : '';
+                            const isChecked = '';
                             optsHtml += `
                                 <div class="form-check form-check-inline me-2">
                                     <input class="form-check-input combo-item1-radio" type="radio" 
@@ -538,7 +543,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                     currentComboItem2.modifiers.forEach((sec, sIdx) => {
                         let optsHtml = '';
                         sec.options.forEach((opt, oIdx) => {
-                            const isChecked = oIdx === 0 ? 'checked' : '';
+                            const isChecked = '';
                             optsHtml += `
                                 <div class="form-check form-check-inline me-2">
                                     <input class="form-check-input combo-item2-radio" type="radio" 
