@@ -1,0 +1,181 @@
+================================================================================
+FoodCourtAI - Demo Accounts & Credentials
+================================================================================
+System Version: ASP.NET Core 8 WebAPI & PostgreSQL
+Base URL (Local): http://localhost:5000
+All demo accounts use the standard demo password: demo
+
+--------------------------------------------------------------------------------
+1. SYSTEM ADMINISTRATOR
+--------------------------------------------------------------------------------
+Username : admin
+Password : demo
+Role     : Admin
+Login URL: http://localhost:5000/admin/login.html
+
+Capabilities & Notes:
+- Full system oversight and executive dashboard.
+- Admin Management: Create and oversee administrator accounts.
+- Member Management: View registered customers, order history, and spending.
+- All Orders: Live cross-vendor order tracking, status, and payment filters.
+- Vendor Management: Create, edit, and toggle vendor stalls.
+- Menu Items Directory: View-only catalog of all 50 items across all stalls with live stock.
+- Tables & QR Codes: Manage 10 dining tables and generate live QR codes.
+- Reports: Daily transactions, monthly sales, yearly sales, vendor performance, and top-selling items.
+- AI Engine: Inspect Apriori association rules, Support, Confidence, Lift, and trigger model retraining.
+
+--------------------------------------------------------------------------------
+2. VENDOR ACCOUNTS (10 Food Court Stalls)
+--------------------------------------------------------------------------------
+Login URL: http://localhost:5000/vendor/login.html
+Common Password for All Vendors: demo
+
+[Stall 01]
+Username : vendor1
+Password : demo
+Role     : Vendor
+Stall    : Mak Cik Siti Nasi Lemak (Malay Cuisine)
+Specialty: Nasi Lemak Ayam Berempah, Sambal Sotong, Rendang Tok, Kuih-Muih
+
+[Stall 02]
+Username : vendor2
+Password : demo
+Role     : Vendor
+Stall    : Ah Kow Hainanese Chicken Rice (Chinese Cuisine)
+Specialty: Steamed Chicken Rice, Roasted Chicken Rice, Ipoh Bean Sprouts
+
+[Stall 03]
+Username : vendor3
+Password : demo
+Role     : Vendor
+Stall    : Ah Guan Penang Char Kway Teow (Noodles & Wok)
+Specialty: Signature Duck Egg Char Kway Teow, Fried Rice, Fried Glass Noodles
+
+[Stall 04]
+Username : vendor4
+Password : demo
+Role     : Vendor
+Stall    : Kak Rose Laksa & Noodles (Noodle Specialist)
+Specialty: Penang Asam Laksa, Nyonya Curry Laksa, Prawn Mee, Ipoh Hor Fun
+
+[Stall 05]
+Username : vendor5
+Password : demo
+Role     : Vendor
+Stall    : Restoran Al-Barakah Roti Canai (Indian-Muslim / Mamak)
+Specialty: Roti Canai, Roti Telur, Murtabak Ayam, Mee Goreng Mamak
+
+[Stall 06]
+Username : vendor6
+Password : demo
+Role     : Vendor
+Stall    : Warisan Satay Kajang (Grill & Satay)
+Specialty: Chicken Satay, Beef Satay, Mutton Satay, Nasi Impit & Kuah Kacang
+
+[Stall 07]
+Username : vendor7
+Password : demo
+Role     : Vendor
+Stall    : Uncle Bob Western Grill (Western)
+Specialty: Grilled Chicken Chop, Crispy Fish & Chips, Cheese Burger, Curly Fries
+
+[Stall 08]
+Username : vendor8
+Password : demo
+Role     : Vendor
+Stall    : Sizzling Claypot House (Claypot & Hotplate)
+Specialty: Claypot Chicken Rice, Sizzling Yee Mee, Claypot Tofu & Seafood
+
+[Stall 09]
+Username : vendor9
+Password : demo
+Role     : Vendor
+Stall    : Penang Road Famous Cendol & ABC (Traditional Desserts)
+Specialty: Cendol Special with Pulut, Ais Kacang ABC, Mango Sago Pomelo
+
+[Stall 10]
+Username : vendor10
+Password : demo
+Role     : Vendor
+Stall    : Uncle Lim Kopitiam Beverages (Drinks & Beverages)
+Specialty: Kopi O Peng, Teh Tarik Kaw, Cham Peng, Milo Dinosaur, Limau Ais
+
+Vendor Capabilities & Notes:
+- Live Kanban Order Board & List View with real-time audio and visual alerts.
+- Order Status Progression: Pending -> Preparing -> Ready -> Completed.
+- Menu Management: Add/edit menu items, toggle item availability, update stock quantity, configure modifier sections (Required/Optional) and options.
+- Vendor Sales Reports: View revenue and item-level sales analytics with Malaysia UTC+8 timezone filtering.
+
+--------------------------------------------------------------------------------
+3. REGISTERED CUSTOMER / MEMBER ACCOUNTS (8 Members)
+--------------------------------------------------------------------------------
+Access URL: http://localhost:5000/?table=T01
+Login Modal: Click "Member Login" in the header or access http://localhost:5000/customer/profile.html
+Common Password for All Customers: demo
+
+Username : customer1
+Password : demo
+Name     : John Doe
+Orders   : Order #01 (RM 31.05), Order #09 (RM 25.20)
+
+Username : customer2
+Password : demo
+Name     : Jane Smith
+Orders   : Order #02 (RM 20.70), Order #10 (RM 31.95)
+
+Username : customer3
+Password : demo
+Name     : Ahmad Faizal
+Orders   : Order #03 (RM 18.00), Order #11 (RM 26.55)
+
+Username : customer4
+Password : demo
+Name     : Siti Nurhaliza
+Orders   : Order #04 (RM 27.90), Order #12 (RM 28.35)
+
+Username : customer5
+Password : demo
+Name     : Tan Wei Keat
+Orders   : Order #05 (RM 33.75), Order #13 (RM 30.60)
+
+Username : customer6
+Password : demo
+Name     : Priya Murugan
+Orders   : Order #06 (RM 22.95), Order #14 (RM 24.30)
+
+Username : customer7
+Password : demo
+Name     : David Chong
+Orders   : Order #07 (RM 32.85), Order #15 (RM 27.90)
+
+Username : customer8
+Password : demo
+Name     : Nurul Izzati
+Orders   : Order #08 (RM 34.65), Order #16 (RM 36.90)
+
+Customer Capabilities & Notes:
+- Automatic 10% Member Discount applied on all checkout subtotals.
+- Unified multi-vendor cart: customers can order from multiple stalls in one payment.
+- AI-Driven Recommendations: Smart cross-selling based on Apriori Association Rules and member order history.
+- Live Order Tracking: Real-time status tracker for each vendor stall in the order.
+
+--------------------------------------------------------------------------------
+4. GUEST DINING / ORDERING (No Login Required)
+--------------------------------------------------------------------------------
+Access URL:
+- Table 1 : http://localhost:5000/?table=T01
+- Table 2 : http://localhost:5000/?table=T02
+- Table 3 : http://localhost:5000/?table=T03
+- Table 4 : http://localhost:5000/?table=T04
+- Table 5 : http://localhost:5000/?table=T05
+- Table 6 : http://localhost:5000/?table=T06
+- Table 7 : http://localhost:5000/?table=T07
+- Table 8 : http://localhost:5000/?table=T08
+- Table 9 : http://localhost:5000/?table=T09
+- Table 10: http://localhost:5000/?table=T10
+
+Guest Capabilities & Notes:
+- Seamless dine-in ordering without registration.
+- Multi-stall cart, customizable modifiers, and checkout via FPX or cash at counter.
+- Existing historical guest transactions: Order #17, #18, #19, and #20.
+================================================================================
