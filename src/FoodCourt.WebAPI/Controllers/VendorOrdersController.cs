@@ -44,12 +44,14 @@ namespace FoodCourt.WebAPI.Controllers
 
             if (!string.IsNullOrWhiteSpace(search))
             {
-                var searchLower = search.ToLower();
-                bool isNumeric = int.TryParse(search, out int orderId);
+                var searchTrimmed = search.Trim();
+                var searchLower = searchTrimmed.ToLower();
+                var numericPart = searchTrimmed.StartsWith("#") ? searchTrimmed.Substring(1) : searchTrimmed;
+                bool isNumeric = int.TryParse(numericPart, out int orderId);
                 query = query.Where(o => 
-                    (isNumeric && o.VendorOrderId == orderId) ||
-                    (o.Order != null && o.Order.Table != null && o.Order.Table.TableNumber.ToLower().Contains(searchLower)) ||
-                    o.OrderItems.Any(oi => oi.MenuItem != null && oi.MenuItem.Name.ToLower().Contains(searchLower))
+                    (isNumeric && (o.OrderId == orderId || o.VendorOrderId == orderId)) ||
+                    (o.Order != null && o.Order.Table != null && o.Order.Table.TableNumber != null && o.Order.Table.TableNumber.ToLower().Contains(searchLower)) ||
+                    o.OrderItems.Any(oi => oi.MenuItem != null && oi.MenuItem.Name != null && oi.MenuItem.Name.ToLower().Contains(searchLower))
                 );
             }
 
@@ -70,7 +72,7 @@ namespace FoodCourt.WebAPI.Controllers
 
             if (sortBy == "id")
             {
-                query = sortDesc ? query.OrderByDescending(o => o.VendorOrderId) : query.OrderBy(o => o.VendorOrderId);
+                query = sortDesc ? query.OrderByDescending(o => o.OrderId) : query.OrderBy(o => o.OrderId);
             }
             else
             {
@@ -103,6 +105,10 @@ namespace FoodCourt.WebAPI.Controllers
             return Ok(new
             {
                 data = orders,
+                page,
+                pageSize,
+                totalItems,
+                totalPages,
                 pagination = new
                 {
                     currentPage = page,

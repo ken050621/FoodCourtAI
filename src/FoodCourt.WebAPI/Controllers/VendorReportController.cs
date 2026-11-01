@@ -27,17 +27,46 @@ namespace FoodCourt.WebAPI.Controllers
             return vendor?.VendorId;
         }
 
+        private static (DateTime start, DateTime end) ParseDateRange(DateTime? startDate, DateTime? endDate, int defaultDays = 30)
+        {
+            DateTime start;
+            DateTime end;
+
+            if (startDate.HasValue)
+            {
+                // Interpret input as start of day in UTC+8 (Malaysia time: UTC = local - 8h)
+                start = DateTime.SpecifyKind(startDate.Value.Date, DateTimeKind.Utc).AddHours(-8);
+            }
+            else
+            {
+                start = DateTime.UtcNow.AddDays(-defaultDays);
+            }
+
+            if (endDate.HasValue)
+            {
+                // Include entire end day up to 23:59:59.999 in UTC+8
+                end = DateTime.SpecifyKind(endDate.Value.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc).AddHours(-8);
+            }
+            else
+            {
+                end = DateTime.UtcNow;
+            }
+
+            return (start, end);
+        }
+
         [HttpGet("daily")]
         public async Task<IActionResult> GetDailyTransactions([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate)
         {
+            if (startDate.HasValue && endDate.HasValue && startDate.Value.Date > endDate.Value.Date)
+            {
+                return BadRequest(new { message = "Start date must be earlier than or equal to end date." });
+            }
+
             var vendorId = await GetVendorId();
             if (vendorId == null) return Unauthorized(new { message = "Vendor not found" });
 
-            var start = startDate?.ToUniversalTime() ?? DateTime.UtcNow.AddDays(-30);
-            var end = endDate?.ToUniversalTime() ?? DateTime.UtcNow;
-
-            end = end.Date.AddDays(1).AddTicks(-1).ToUniversalTime();
-            start = start.Date.ToUniversalTime();
+            var (start, end) = ParseDateRange(startDate, endDate, 30);
 
             var rawData = await _context.VendorOrders
                 .Include(vo => vo.Order)
@@ -59,22 +88,21 @@ namespace FoodCourt.WebAPI.Controllers
                 d.Revenue
             }).ToList();
 
-            if (!dailyData.Any()) return BadRequest(new { message = "No data found for the selected dates." });
-
             return Ok(dailyData);
         }
 
         [HttpGet("monthly")]
         public async Task<IActionResult> GetMonthlySales([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate)
         {
+            if (startDate.HasValue && endDate.HasValue && startDate.Value.Date > endDate.Value.Date)
+            {
+                return BadRequest(new { message = "Start date must be earlier than or equal to end date." });
+            }
+
             var vendorId = await GetVendorId();
             if (vendorId == null) return Unauthorized(new { message = "Vendor not found" });
 
-            var start = startDate?.ToUniversalTime() ?? DateTime.UtcNow.AddDays(-365);
-            var end = endDate?.ToUniversalTime() ?? DateTime.UtcNow;
-
-            end = end.Date.AddDays(1).AddTicks(-1).ToUniversalTime();
-            start = start.Date.ToUniversalTime();
+            var (start, end) = ParseDateRange(startDate, endDate, 365);
 
             var rawData = await _context.VendorOrders
                 .Include(vo => vo.Order)
@@ -97,22 +125,21 @@ namespace FoodCourt.WebAPI.Controllers
                 d.Revenue
             }).ToList();
 
-            if (!monthlyData.Any()) return BadRequest(new { message = "No data found for the selected dates." });
-
             return Ok(monthlyData);
         }
 
         [HttpGet("top-items")]
         public async Task<IActionResult> GetTopItems([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate)
         {
+            if (startDate.HasValue && endDate.HasValue && startDate.Value.Date > endDate.Value.Date)
+            {
+                return BadRequest(new { message = "Start date must be earlier than or equal to end date." });
+            }
+
             var vendorId = await GetVendorId();
             if (vendorId == null) return Unauthorized(new { message = "Vendor not found" });
 
-            var start = startDate?.ToUniversalTime() ?? DateTime.UtcNow.AddDays(-30);
-            var end = endDate?.ToUniversalTime() ?? DateTime.UtcNow;
-
-            end = end.Date.AddDays(1).AddTicks(-1).ToUniversalTime();
-            start = start.Date.ToUniversalTime();
+            var (start, end) = ParseDateRange(startDate, endDate, 30);
 
             var topItems = await _context.OrderItems
                 .Include(oi => oi.VendorOrder).ThenInclude(vo => vo!.Order)
@@ -123,14 +150,13 @@ namespace FoodCourt.WebAPI.Controllers
                 {
                     MenuItemId = g.Key.MenuItemId,
                     Name = g.Key.Name,
+                    ItemName = g.Key.Name,
                     QuantitySold = g.Sum(oi => oi.Quantity),
                     Revenue = g.Sum(oi => oi.Subtotal)
                 })
                 .OrderByDescending(i => i.QuantitySold)
                 .Take(10)
                 .ToListAsync();
-
-            if (!topItems.Any()) return BadRequest(new { message = "No data found for the selected dates." });
 
             return Ok(topItems);
         }

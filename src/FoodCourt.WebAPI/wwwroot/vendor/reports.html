@@ -117,16 +117,23 @@
                 console.error("Failed to load today's revenue", err);
             }
 
-            // Set default dates
+            // Set default dates using local calendar date YYYY-MM-DD
             const today = new Date();
             const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-            
-            document.getElementById("endDate").valueAsDate = today;
-            document.getElementById("startDate").valueAsDate = firstDayOfMonth;
-            
+
+            const formatDate = (d) => {
+                const year = d.getFullYear();
+                const month = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            };
+
+            document.getElementById("startDate").value = formatDate(firstDayOfMonth);
+            document.getElementById("endDate").value = formatDate(today);
+
             // Auto-load report
             await generateReport();
-            
+
             document.getElementById("reportForm").addEventListener("submit", async (e) => {
                 e.preventDefault();
                 await generateReport();
@@ -150,108 +157,124 @@
             const errBox = document.getElementById("reportError");
             const type = document.getElementById("reportType").value;
             const chartContainer = document.getElementById("chartContainer");
-            
+
             btn.disabled = true;
             btn.textContent = "Loading...";
             errBox.classList.add("d-none");
             chartContainer.classList.add("d-none");
-            
+
             const tbody = document.getElementById("reportTbody");
             const thead = document.getElementById("reportThead");
             tbody.innerHTML = '';
-            
+
             try {
                 let data;
                 const sd = document.getElementById("startDate").value;
                 const ed = document.getElementById("endDate").value;
-                
+
                 let labels = [];
                 let revenueData = [];
-                
+
                 if (type === 'daily') {
                     data = await window.VendorApi.getDailyReport(sd, ed);
-                    
+
                     thead.innerHTML = `<tr><th>Date</th><th>Total Orders</th><th class="text-end">Revenue</th></tr>`;
-                    data.forEach(row => {
-                        const parts = row.date.split('-');
-                        const d = new Date(parts[0], parts[1]-1, parts[2]);
-                        const formattedDate = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-                        
-                        labels.push(formattedDate);
-                        revenueData.push(row.revenue);
-                        tbody.innerHTML += `<tr>
-                            <td>${formattedDate}</td>
-                            <td>${row.totalOrders}</td>
-                            <td class="text-end">RM ${row.revenue.toFixed(2)}</td>
-                        </tr>`;
-                    });
+                    if (!data || data.length === 0) {
+                        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
+                    } else {
+                        data.forEach(row => {
+                            const parts = row.date.split('-');
+                            const d = new Date(parts[0], parts[1]-1, parts[2]);
+                            const formattedDate = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+                            labels.push(formattedDate);
+                            revenueData.push(row.revenue);
+                            tbody.innerHTML += `<tr>
+                                <td>${formattedDate}</td>
+                                <td>${row.totalOrders}</td>
+                                <td class="text-end">RM ${row.revenue.toFixed(2)}</td>
+                            </tr>`;
+                        });
+                    }
                 } else if (type === 'monthly') {
                     data = await window.VendorApi.getMonthlyReport(sd, ed);
-                    
+
                     thead.innerHTML = `<tr><th>Month</th><th>Total Orders</th><th class="text-end">Revenue</th></tr>`;
-                    data.forEach(row => {
-                        const parts = row.month.split('-');
-                        const formattedMonth = `${parts[1]} ${parts[0]}`;
-                        
-                        labels.push(formattedMonth);
-                        revenueData.push(row.revenue);
-                        tbody.innerHTML += `<tr>
-                            <td>${formattedMonth}</td>
-                            <td>${row.totalOrders}</td>
-                            <td class="text-end">RM ${row.revenue.toFixed(2)}</td>
-                        </tr>`;
-                    });
+                    if (!data || data.length === 0) {
+                        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
+                    } else {
+                        data.forEach(row => {
+                            const parts = row.month.split('-');
+                            const formattedMonth = `${parts[1]} ${parts[0]}`;
+
+                            labels.push(formattedMonth);
+                            revenueData.push(row.revenue);
+                            tbody.innerHTML += `<tr>
+                                <td>${formattedMonth}</td>
+                                <td>${row.totalOrders}</td>
+                                <td class="text-end">RM ${row.revenue.toFixed(2)}</td>
+                            </tr>`;
+                        });
+                    }
                 } else if (type === 'top-items') {
                     data = await window.VendorApi.getTopItemsReport(sd, ed);
-                    
+
                     thead.innerHTML = `<tr><th>Menu Item</th><th>Quantity Sold</th><th class="text-end">Revenue</th></tr>`;
-                    data.forEach(row => {
-                        labels.push(row.itemName);
-                        revenueData.push(row.revenue);
-                        tbody.innerHTML += `<tr>
-                            <td>${escapeHtml(row.itemName)}</td>
-                            <td>${Number(row.quantitySold || 0)}</td>
-                            <td class="text-end">RM ${Number(row.revenue || 0).toFixed(2)}</td>
-                        </tr>`;
-                    });
+                    if (!data || data.length === 0) {
+                        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
+                    } else {
+                        data.forEach(row => {
+                            const itemName = row.itemName || row.name || 'Unknown Item';
+                            labels.push(itemName);
+                            revenueData.push(row.revenue);
+                            tbody.innerHTML += `<tr>
+                                <td>${escapeHtml(itemName)}</td>
+                                <td>${Number(row.quantitySold || 0)}</td>
+                                <td class="text-end">RM ${Number(row.revenue || 0).toFixed(2)}</td>
+                            </tr>`;
+                        });
+                    }
                 }
-                
+
                 // Draw Chart
                 if (currentChart) {
                     currentChart.destroy();
+                    currentChart = null;
                 }
-                
-                chartContainer.classList.remove("d-none");
-                const ctx = document.getElementById('revenueChart').getContext('2d');
-                
-                const chartType = type === 'top-items' ? 'bar' : 'line';
-                const label = type === 'top-items' ? 'Revenue by Item (RM)' : 'Revenue (RM)';
-                
-                currentChart = new Chart(ctx, {
-                    type: chartType,
-                    data: {
-                        labels: labels,
-                        datasets: [{
-                            label: label,
-                            data: revenueData,
-                            backgroundColor: 'rgba(54, 162, 235, 0.2)',
-                            borderColor: 'rgba(54, 162, 235, 1)',
-                            borderWidth: 2,
-                            tension: 0.1,
-                            fill: true
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        scales: {
-                            y: {
-                                beginAtZero: true
+
+                if (labels.length > 0) {
+                    chartContainer.classList.remove("d-none");
+                    const ctx = document.getElementById('revenueChart').getContext('2d');
+
+                    const chartType = type === 'top-items' ? 'bar' : 'line';
+                    const label = type === 'top-items' ? 'Revenue by Item (RM)' : 'Revenue (RM)';
+
+                    currentChart = new Chart(ctx, {
+                        type: chartType,
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: label,
+                                data: revenueData,
+                                backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                                borderColor: 'rgba(54, 162, 235, 1)',
+                                borderWidth: 2,
+                                tension: 0.1,
+                                fill: true
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                y: {
+                                    beginAtZero: true
+                                }
                             }
                         }
-                    }
-                });
-                
+                    });
+                }
+
             } catch (err) {
                 console.error(err);
                 errBox.textContent = err.message || "Failed to generate report.";

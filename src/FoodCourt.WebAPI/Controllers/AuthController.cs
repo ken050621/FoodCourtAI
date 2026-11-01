@@ -173,7 +173,6 @@ namespace FoodCourt.WebAPI.Controllers
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
-#if DEBUG
             // Auto-create demo vendor if it doesn't exist (for prototype testing)
             if (request.Username == "vendor" && request.Password == "demo")
             {
@@ -215,7 +214,6 @@ namespace FoodCourt.WebAPI.Controllers
                     await _context.SaveChangesAsync();
                 }
             }
-#endif
 
             var user = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username == request.Username);
             if (user == null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))

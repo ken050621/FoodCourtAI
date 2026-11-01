@@ -8,6 +8,7 @@ namespace FoodCourt.WebAPI.Controllers
     [ApiController]
     [Route("api/admin/reports")]
     [Authorize(Roles = "Admin")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public class AdminReportController : ControllerBase
     {
         private readonly FoodCourtDbContext _context;
@@ -17,18 +18,50 @@ namespace FoodCourt.WebAPI.Controllers
             _context = context;
         }
 
+        private static (DateTime start, DateTime end) ParseDateRange(DateTime? startDate, DateTime? endDate, int defaultDays = 30)
+        {
+            // Malaysia timezone is UTC+8
+            var nowMyt = DateTime.UtcNow.AddHours(8);
+            var todayMyt = nowMyt.Date;
+
+            DateTime start;
+            DateTime end;
+
+            if (startDate.HasValue)
+            {
+                start = DateTime.SpecifyKind(startDate.Value.Date, DateTimeKind.Utc).AddHours(-8);
+            }
+            else
+            {
+                start = DateTime.SpecifyKind(todayMyt.AddDays(-defaultDays), DateTimeKind.Utc).AddHours(-8);
+            }
+
+            if (endDate.HasValue)
+            {
+                // Include the entire end day through 23:59:59.999 MYT (start of next day MYT in UTC)
+                end = DateTime.SpecifyKind(endDate.Value.Date.AddDays(1), DateTimeKind.Utc).AddHours(-8);
+            }
+            else
+            {
+                // Through end of today in Malaysia time
+                end = DateTime.SpecifyKind(todayMyt.AddDays(1), DateTimeKind.Utc).AddHours(-8);
+            }
+
+            return (start, end);
+        }
+
         [HttpGet("daily")]
         public async Task<IActionResult> GetDailyTransactions([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate)
         {
-            var start = startDate?.ToUniversalTime() ?? DateTime.UtcNow.AddDays(-30);
-            var end = endDate?.ToUniversalTime() ?? DateTime.UtcNow;
+            if (startDate.HasValue && endDate.HasValue && startDate.Value.Date > endDate.Value.Date)
+            {
+                return BadRequest(new { message = "Start date must be earlier than or equal to end date." });
+            }
 
-            // Ensure end date includes the whole day
-            end = end.Date.AddDays(1).AddTicks(-1).ToUniversalTime();
-            start = start.Date.ToUniversalTime();
+            var (start, end) = ParseDateRange(startDate, endDate, 30);
 
             var rawData = await _context.Orders
-                .Where(o => (o.PaymentStatus == "Paid" || o.PaymentMethod == "cash") && o.CreatedAt >= start && o.CreatedAt <= end)
+                .Where(o => (o.PaymentStatus == "Paid" || (o.PaymentMethod == "cash" && o.PaymentStatus != "Cancelled")) && o.CreatedAt >= start && o.CreatedAt < end)
                 .GroupBy(o => o.CreatedAt.Date)
                 .Select(g => new
                 {
@@ -46,23 +79,21 @@ namespace FoodCourt.WebAPI.Controllers
                 d.Revenue
             }).ToList();
 
-            if (!dailyData.Any()) return BadRequest(new { message = "No data found for the selected dates." });
-
             return Ok(dailyData);
         }
 
         [HttpGet("monthly")]
         public async Task<IActionResult> GetMonthlySales([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate)
         {
-            var start = startDate?.ToUniversalTime() ?? DateTime.UtcNow.AddDays(-365);
-            var end = endDate?.ToUniversalTime() ?? DateTime.UtcNow;
+            if (startDate.HasValue && endDate.HasValue && startDate.Value.Date > endDate.Value.Date)
+            {
+                return BadRequest(new { message = "Start date must be earlier than or equal to end date." });
+            }
 
-            // Ensure end date includes the whole day
-            end = end.Date.AddDays(1).AddTicks(-1).ToUniversalTime();
-            start = start.Date.ToUniversalTime();
+            var (start, end) = ParseDateRange(startDate, endDate, 365);
 
             var rawData = await _context.Orders
-                .Where(o => (o.PaymentStatus == "Paid" || o.PaymentMethod == "cash") && o.CreatedAt >= start && o.CreatedAt <= end)
+                .Where(o => (o.PaymentStatus == "Paid" || (o.PaymentMethod == "cash" && o.PaymentStatus != "Cancelled")) && o.CreatedAt >= start && o.CreatedAt < end)
                 .GroupBy(o => new { o.CreatedAt.Year, o.CreatedAt.Month })
                 .Select(g => new
                 {
@@ -81,37 +112,117 @@ namespace FoodCourt.WebAPI.Controllers
                 d.Revenue
             }).ToList();
 
-            if (!monthlyData.Any()) return BadRequest(new { message = "No data found for the selected dates." });
-
             return Ok(monthlyData);
+        }
+
+        [HttpGet("yearly")]
+        public async Task<IActionResult> GetYearlySales([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate)
+        {
+            if (startDate.HasValue && endDate.HasValue && startDate.Value.Date > endDate.Value.Date)
+            {
+                return BadRequest(new { message = "Start date must be earlier than or equal to end date." });
+            }
+
+            var (start, end) = ParseDateRange(startDate, endDate, 365 * 5);
+
+            var rawData = await _context.Orders
+                .Where(o => (o.PaymentStatus == "Paid" || (o.PaymentMethod == "cash" && o.PaymentStatus != "Cancelled")) && o.CreatedAt >= start && o.CreatedAt < end)
+                .GroupBy(o => o.CreatedAt.Year)
+                .Select(g => new
+                {
+                    Year = g.Key,
+                    TotalOrders = g.Count(),
+                    Revenue = g.Sum(o => o.TotalAmount)
+                })
+                .OrderBy(y => y.Year)
+                .ToListAsync();
+
+            var yearlyData = rawData.Select(d => new
+            {
+                Year = d.Year.ToString(),
+                d.TotalOrders,
+                d.Revenue
+            }).ToList();
+
+            return Ok(yearlyData);
         }
 
         [HttpGet("vendor-performance")]
         public async Task<IActionResult> GetVendorPerformance([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate)
         {
-            var start = startDate?.ToUniversalTime() ?? DateTime.UtcNow.AddDays(-30);
-            var end = endDate?.ToUniversalTime() ?? DateTime.UtcNow;
-            
-            end = end.Date.AddDays(1).AddTicks(-1).ToUniversalTime();
-            start = start.Date.ToUniversalTime();
+            if (startDate.HasValue && endDate.HasValue && startDate.Value.Date > endDate.Value.Date)
+            {
+                return BadRequest(new { message = "Start date must be earlier than or equal to end date." });
+            }
 
-            var vendorData = await _context.VendorOrders
-                .Include(vo => vo.Vendor)
-                .Where(vo => (vo.Order!.PaymentStatus == "Paid" || vo.Order.PaymentMethod == "cash") && vo.Order.CreatedAt >= start && vo.Order.CreatedAt <= end)
-                .GroupBy(vo => new { vo.VendorId, vo.Vendor!.VendorName })
+            var (start, end) = ParseDateRange(startDate, endDate, 30);
+
+            var activeVendors = await _context.Vendors
+                .Where(v => v.IsActive)
+                .Select(v => new { v.VendorId, v.VendorName })
+                .ToListAsync();
+
+            var salesData = await _context.VendorOrders
+                .Where(vo => (vo.Order!.PaymentStatus == "Paid" || (vo.Order.PaymentMethod == "cash" && vo.Order.PaymentStatus != "Cancelled")) && vo.Order.CreatedAt >= start && vo.Order.CreatedAt < end)
+                .GroupBy(vo => vo.VendorId)
                 .Select(g => new
                 {
-                    VendorId = g.Key.VendorId,
-                    VendorName = g.Key.VendorName,
+                    VendorId = g.Key,
                     TotalOrders = g.Count(),
                     Revenue = g.Sum(vo => vo.VendorTotal)
                 })
-                .OrderByDescending(v => v.Revenue)
                 .ToListAsync();
 
-            if (!vendorData.Any()) return BadRequest(new { message = "No data found for the selected dates." });
+            var salesDict = salesData.ToDictionary(s => s.VendorId);
+
+            var vendorData = activeVendors.Select(v =>
+            {
+                salesDict.TryGetValue(v.VendorId, out var s);
+                return new
+                {
+                    vendorId = v.VendorId,
+                    vendorName = v.VendorName,
+                    totalOrders = s?.TotalOrders ?? 0,
+                    revenue = s?.Revenue ?? 0m
+                };
+            })
+            .OrderByDescending(v => v.revenue)
+            .ThenBy(v => v.vendorName)
+            .ToList();
 
             return Ok(vendorData);
+        }
+
+        [HttpGet("top-items")]
+        public async Task<IActionResult> GetTopItems([FromQuery] DateTime? startDate, [FromQuery] DateTime? endDate)
+        {
+            if (startDate.HasValue && endDate.HasValue && startDate.Value.Date > endDate.Value.Date)
+            {
+                return BadRequest(new { message = "Start date must be earlier than or equal to end date." });
+            }
+
+            var (start, end) = ParseDateRange(startDate, endDate, 30);
+
+            var topItems = await _context.OrderItems
+                .Include(oi => oi.VendorOrder).ThenInclude(vo => vo!.Order)
+                .Include(oi => oi.MenuItem).ThenInclude(m => m!.Vendor)
+                .Where(oi => (oi.VendorOrder!.Order!.PaymentStatus == "Paid" || (oi.VendorOrder.Order.PaymentMethod == "cash" && oi.VendorOrder.Order.PaymentStatus != "Cancelled")) && oi.VendorOrder.Order.CreatedAt >= start && oi.VendorOrder.Order.CreatedAt < end)
+                .GroupBy(oi => new { oi.MenuItemId, oi.MenuItem!.Name, VendorName = oi.MenuItem.Vendor != null ? oi.MenuItem.Vendor.VendorName : "Unknown Vendor" })
+                .Select(g => new
+                {
+                    menuItemId = g.Key.MenuItemId,
+                    name = g.Key.Name,
+                    itemName = g.Key.Name,
+                    vendorName = g.Key.VendorName,
+                    quantitySold = g.Sum(oi => oi.Quantity),
+                    revenue = g.Sum(oi => oi.Subtotal)
+                })
+                .OrderByDescending(i => i.quantitySold)
+                .ThenByDescending(i => i.revenue)
+                .Take(10)
+                .ToListAsync();
+
+            return Ok(topItems);
         }
 
         [HttpGet("association-analytics")]

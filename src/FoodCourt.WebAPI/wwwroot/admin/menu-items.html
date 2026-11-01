@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menu Items - FoodCourt AI</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="/css/vendor.css">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <style>
+        .menu-thumb {
+            width: 48px;
+            height: 48px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+        .thumb-fallback {
+            width: 48px;
+            height: 48px;
+            border-radius: 8px;
+            background-color: #f8f9fa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .sort-header:hover {
+            background-color: rgba(0, 0, 0, 0.03);
+        }
+        .category-badge-Main { background-color: #e7f1ff; color: #0d6efd; border-color: #b6d4fe; }
+        .category-badge-Side { background-color: #f0f1f2; color: #495057; border-color: #ced4da; }
+        .category-badge-Beverage { background-color: #e0f8f8; color: #087990; border-color: #a6e9d5; }
+        .category-badge-Dessert { background-color: #fff3cd; color: #997404; border-color: #ffe69c; }
+    </style>
+</head>
+<body>
+    <div class="wrapper">
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar">
+            <div class="sidebar-header d-flex align-items-center">
+                <a href="/admin/dashboard.html" class="text-decoration-none text-dark d-flex align-items-center">
+                    <i class="bi bi-shield-lock-fill text-accent me-2"></i> FC Admin
+                </a>
+            </div>
+            
+            <div class="sidebar-nav">
+                <a href="/admin/dashboard.html" class="nav-link">
+                    <i class="bi bi-speedometer2"></i> Dashboard
+                </a>
+                <a href="/admin/admins.html" class="nav-link">
+                    <i class="bi bi-person-badge"></i> Admin Mgmt
+                </a>
+                <a href="/admin/members.html" class="nav-link">
+                    <i class="bi bi-people"></i> Member Mgmt
+                </a>
+                <a href="/admin/orders.html" class="nav-link">
+                    <i class="bi bi-receipt"></i> All Orders
+                </a>
+                <a href="/admin/vendors.html" class="nav-link">
+                    <i class="bi bi-shop"></i> Vendor Mgmt
+                </a>
+                <a href="/admin/menu-items.html" class="nav-link active">
+                    <i class="bi bi-card-list"></i> Menu Items
+                </a>
+                <a href="/admin/tables.html" class="nav-link">
+                    <i class="bi bi-qr-code"></i> Tables & QR
+                </a>
+                <a href="/admin/reports.html" class="nav-link">
+                    <i class="bi bi-bar-chart-line"></i> Reports
+                </a>
+                <a href="/admin/ai.html" class="nav-link">
+                    <i class="bi bi-robot"></i> AI Engine
+                </a>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="d-flex align-items-center gap-2 text-muted small px-3 py-2 mb-2">
+                    <i class="bi bi-info-circle"></i> Admin Portal
+                </div>
+                <button id="btnLogout" class="btn btn-link nav-link text-muted small w-100 text-start px-0 py-1 mt-2">
+                    <i class="bi bi-box-arrow-right me-2"></i>Logout
+                </button>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header Title -->
+            <div class="d-flex justify-content-between align-items-end mb-4">
+                <div>
+                    <h3 class="m-0 fw-bold">Menu Items</h3>
+                    <div class="text-muted small">View-only directory of all vendor menu items, pricing, and live stock</div>
+                </div>
+                <div>
+                    <span class="badge bg-accent rounded-pill px-3 py-2"><i class="bi bi-star-fill me-1"></i>Administrator</span>
+                </div>
+            </div>
+
+            <!-- Overview Stat Cards -->
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-md-3">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body p-3">
+                            <div class="text-muted small fw-semibold mb-1">
+                                <i class="bi bi-card-list text-accent me-1"></i> Total Menu Items
+                            </div>
+                            <h3 class="fw-bold mb-0 text-dark" id="statTotalItems">--</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body p-3">
+                            <div class="text-muted small fw-semibold mb-1">
+                                <i class="bi bi-check-circle text-success me-1"></i> Available
+                            </div>
+                            <h3 class="fw-bold mb-0 text-success" id="statAvailable">--</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body p-3">
+                            <div class="text-muted small fw-semibold mb-1">
+                                <i class="bi bi-x-circle text-danger me-1"></i> Unavailable
+                            </div>
+                            <h3 class="fw-bold mb-0 text-danger" id="statUnavailable">--</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body p-3">
+                            <div class="text-muted small fw-semibold mb-1">
+                                <i class="bi bi-exclamation-triangle text-warning me-1"></i> Low / Out of Stock
+                            </div>
+                            <h3 class="fw-bold mb-0 text-warning" id="statLowStock">--</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filters & Search Toolbar -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white p-3 border-bottom">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-12 col-md-4">
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0"><i class="bi bi-search text-muted"></i></span>
+                                <input type="text" id="searchMenuItem" class="form-control border-start-0" placeholder="Search by item name, stall, or category...">
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <select id="filterVendor" class="form-select">
+                                <option value="">All Vendors / Stalls</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <select id="filterCategory" class="form-select">
+                                <option value="">All Categories</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-2">
+                            <select id="filterAvailability" class="form-select">
+                                <option value="">All Statuses</option>
+                                <option value="true">Available</option>
+                                <option value="false">Unavailable</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-1 text-end">
+                            <button id="btnResetFilters" class="btn btn-outline-secondary w-100" title="Reset Filters">
+                                <i class="bi bi-arrow-counterclockwise"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Table Content -->
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0" id="menuItemsTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-4" style="width: 70px;">Image</th>
+                                    <th class="sort-header cursor-pointer" data-sort="name" style="cursor: pointer;">
+                                        Item Name <i class="bi bi-arrow-down-up ms-1 text-muted small sort-icon"></i>
+                                    </th>
+                                    <th class="sort-header cursor-pointer" data-sort="vendor" style="cursor: pointer;">
+                                        Vendor / Stall <i class="bi bi-arrow-down-up ms-1 text-muted small sort-icon"></i>
+                                    </th>
+                                    <th class="sort-header cursor-pointer" data-sort="category" style="cursor: pointer;">
+                                        Category <i class="bi bi-arrow-down-up ms-1 text-muted small sort-icon"></i>
+                                    </th>
+                                    <th class="sort-header cursor-pointer" data-sort="price" style="cursor: pointer;">
+                                        Price <i class="bi bi-arrow-down-up ms-1 text-muted small sort-icon"></i>
+                                    </th>
+                                    <th class="sort-header cursor-pointer" data-sort="stock" style="cursor: pointer;">
+                                        Stock <i class="bi bi-arrow-down-up ms-1 text-muted small sort-icon"></i>
+                                    </th>
+                                    <th class="sort-header cursor-pointer pe-4" data-sort="status" style="cursor: pointer;">
+                                        Availability <i class="bi bi-arrow-down-up ms-1 text-muted small sort-icon"></i>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody id="menuItemsTbody">
+                                <tr>
+                                    <td colspan="7" class="text-center py-5 text-muted">
+                                        <div class="spinner-border spinner-border-sm text-accent me-2" role="status"></div>
+                                        Loading menu items...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Pagination Footer -->
+                <div class="card-footer bg-white d-flex flex-wrap align-items-center justify-content-between p-3 gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="text-muted small" id="paginationInfo">Showing 0 of 0 menu items</span>
+                        <div class="d-flex align-items-center gap-1 ms-3">
+                            <label for="pageSizeSelect" class="text-muted small me-1">Per page:</label>
+                            <select id="pageSizeSelect" class="form-select form-select-sm" style="width: auto;">
+                                <option value="10">10</option>
+                                <option value="20" selected>20</option>
+                                <option value="50">50</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="btn-group">
+                        <button id="btnPrevPage" class="btn btn-sm btn-outline-secondary" disabled>
+                            <i class="bi bi-chevron-left me-1"></i>Previous
+                        </button>
+                        <button id="btnNextPage" class="btn btn-sm btn-outline-secondary" disabled>
+                            Next<i class="bi bi-chevron-right ms-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/admin-ui.js"></script>
+    <script>
+        // Menu Items Management View-Only Page Logic
+        let currentPage = 1;
+        let currentPageSize = 20;
+        let currentSortBy = 'id';
+        let currentSortDesc = false;
+        let searchDebounceTimeout = null;
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const user = await AdminApi.checkAuth();
+            if (!user) return;
+
+            // Load filter options (vendors & categories)
+            await loadFilterOptions();
+
+            // Setup Event Listeners
+            setupEventListeners();
+
+            // Initial Load
+            await loadMenuItems();
+        });
+
+        async function loadFilterOptions() {
+            try {
+                const filters = await AdminApi.getMenuItemFilterOptions();
+                
+                // Populate Vendor dropdown
+                const vendorSelect = document.getElementById('filterVendor');
+                if (vendorSelect && filters.vendors) {
+                    filters.vendors.forEach(v => {
+                        const opt = document.createElement('option');
+                        opt.value = v.id;
+                        opt.textContent = v.name + (v.isActive ? '' : ' (Inactive)');
+                        vendorSelect.appendChild(opt);
+                    });
+                }
+
+                // Populate Category dropdown
+                const categorySelect = document.getElementById('filterCategory');
+                if (categorySelect && filters.categories) {
+                    filters.categories.forEach(c => {
+                        const opt = document.createElement('option');
+                        opt.value = c;
+                        opt.textContent = c;
+                        categorySelect.appendChild(opt);
+                    });
+                }
+            } catch (err) {
+                console.error('Failed to load filter options:', err);
+            }
+        }
+
+        function setupEventListeners() {
+            // Search Input with Debounce
+            const searchInput = document.getElementById('searchMenuItem');
+            searchInput.addEventListener('input', () => {
+                clearTimeout(searchDebounceTimeout);
+                searchDebounceTimeout = setTimeout(() => {
+                    currentPage = 1;
+                    loadMenuItems();
+                }, 300);
+            });
+
+            // Filters
+            document.getElementById('filterVendor').addEventListener('change', () => {
+                currentPage = 1;
+                loadMenuItems();
+            });
+
+            document.getElementById('filterCategory').addEventListener('change', () => {
+                currentPage = 1;
+                loadMenuItems();
+            });
+
+            document.getElementById('filterAvailability').addEventListener('change', () => {
+                currentPage = 1;
+                loadMenuItems();
+            });
+
+            document.getElementById('pageSizeSelect').addEventListener('change', (e) => {
+                currentPageSize = parseInt(e.target.value, 10) || 20;
+                currentPage = 1;
+                loadMenuItems();
+            });
+
+            // Reset Button
+            document.getElementById('btnResetFilters').addEventListener('click', () => {
+                document.getElementById('searchMenuItem').value = '';
+                document.getElementById('filterVendor').value = '';
+                document.getElementById('filterCategory').value = '';
+                document.getElementById('filterAvailability').value = '';
+                currentPage = 1;
+                currentSortBy = 'id';
+                currentSortDesc = false;
+                updateSortIcons();
+                loadMenuItems();
+            });
+
+            // Pagination Buttons
+            document.getElementById('btnPrevPage').addEventListener('click', () => {
+                if (currentPage > 1) {
+                    currentPage--;
+                    loadMenuItems();
+                }
+            });
+
+            document.getElementById('btnNextPage').addEventListener('click', () => {
+                currentPage++;
+                loadMenuItems();
+            });
+
+            // Sortable Column Headers
+            document.querySelectorAll('.sort-header').forEach(th => {
+                th.addEventListener('click', () => {
+                    const sortKey = th.getAttribute('data-sort');
+                    if (currentSortBy === sortKey) {
+                        currentSortDesc = !currentSortDesc;
+                    } else {
+                        currentSortBy = sortKey;
+                        currentSortDesc = false;
+                    }
+                    updateSortIcons();
+                    loadMenuItems();
+                });
+            });
+        }
+
+        function updateSortIcons() {
+            document.querySelectorAll('.sort-header').forEach(th => {
+                const icon = th.querySelector('.sort-icon');
+                const sortKey = th.getAttribute('data-sort');
+                if (sortKey === currentSortBy) {
+                    icon.className = currentSortDesc
+                        ? 'bi bi-arrow-down ms-1 text-accent fw-bold sort-icon'
+                        : 'bi bi-arrow-up ms-1 text-accent fw-bold sort-icon';
+                } else {
+                    icon.className = 'bi bi-arrow-down-up ms-1 text-muted small sort-icon';
+                }
+            });
+        }
+
+        async function loadMenuItems() {
+            const tbody = document.getElementById('menuItemsTbody');
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center py-5 text-muted">
+                <div class="spinner-border spinner-border-sm text-accent me-2" role="status"></div>
+                Loading menu items...
+            </td></tr>`;
+
+            const search = document.getElementById('searchMenuItem').value.trim();
+            const vendorId = document.getElementById('filterVendor').value;
+            const category = document.getElementById('filterCategory').value;
+            const isAvailable = document.getElementById('filterAvailability').value;
+
+            try {
+                const data = await AdminApi.getMenuItems({
+                    page: currentPage,
+                    pageSize: currentPageSize,
+                    search: search,
+                    vendorId: vendorId,
+                    category: category,
+                    isAvailable: isAvailable,
+                    sortBy: currentSortBy,
+                    sortDesc: currentSortDesc
+                });
+
+                // Update Stat Cards (using server global summary)
+                if (data.summary) {
+                    document.getElementById('statTotalItems').textContent = data.summary.total;
+                    document.getElementById('statAvailable').textContent = data.summary.available;
+                    document.getElementById('statUnavailable').textContent = data.summary.unavailable;
+                    const combinedLow = (data.summary.lowStock || 0) + (data.summary.outOfStock || 0);
+                    document.getElementById('statLowStock').textContent = combinedLow;
+                }
+
+                // Render Table Rows
+                renderMenuItems(data.items);
+
+                // Update Pagination Controls
+                updatePagination(data);
+
+            } catch (err) {
+                console.error('Error fetching menu items:', err);
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Failed to load menu items: ${escapeHtml(err.message)}
+                </td></tr>`;
+            }
+        }
+
+        function renderMenuItems(items) {
+            const tbody = document.getElementById('menuItemsTbody');
+            if (!items || items.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-5">
+                    <i class="bi bi-inbox fs-2 d-block text-secondary mb-2"></i>
+                    No menu items found matching the selected filters.
+                </td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = items.map(item => {
+                // Image thumbnail with fallback
+                const imgHtml = item.imageUrl && item.imageUrl.trim() !== ''
+                    ? `<img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.name)}" class="menu-thumb border" onerror="this.onerror=null; this.parentElement.innerHTML='<div class=\\'thumb-fallback border\\'><i class=\\'bi bi-egg-fried text-muted fs-4\\'></i></div>';">`
+                    : `<div class="thumb-fallback border"><i class="bi bi-egg-fried text-muted fs-4"></i></div>`;
+
+                // Category Badge Class
+                const catClass = `category-badge-${escapeHtml(item.category)}`;
+
+                // Stock Badge
+                let stockBadge = '';
+                if (item.stockQuantity <= 0) {
+                    stockBadge = `<span class="badge bg-danger-subtle text-danger border border-danger">0 (Out of stock)</span>`;
+                } else if (item.stockQuantity <= 10) {
+                    stockBadge = `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning">${item.stockQuantity} (Low stock)</span>`;
+                } else {
+                    stockBadge = `<span class="badge bg-light text-dark border">${item.stockQuantity} units</span>`;
+                }
+
+                // Availability Badge
+                const availBadge = item.isAvailable
+                    ? `<span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-check-circle-fill me-1"></i>Available</span>`
+                    : `<span class="badge bg-danger-subtle text-danger border border-danger"><i class="bi bi-x-circle-fill me-1"></i>Unavailable</span>`;
+
+                return `
+                    <tr>
+                        <td class="ps-4">${imgHtml}</td>
+                        <td>
+                            <div class="fw-bold text-dark">${escapeHtml(item.name)}</div>
+                            ${item.description ? `<div class="text-muted small text-truncate" style="max-width: 320px;" title="${escapeHtml(item.description)}">${escapeHtml(item.description)}</div>` : ''}
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="bi bi-shop text-accent"></i>
+                                <span class="fw-semibold text-dark">${escapeHtml(item.vendorName)}</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge border ${catClass}">${escapeHtml(item.category || 'General')}</span>
+                        </td>
+                        <td>
+                            <span class="fw-bold text-dark">RM ${Number(item.price || 0).toFixed(2)}</span>
+                        </td>
+                        <td>
+                            ${stockBadge}
+                        </td>
+                        <td class="pe-4">
+                            ${availBadge}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updatePagination(data) {
+            const total = data.totalItems || 0;
+            const page = data.page || 1;
+            const pageSize = data.pageSize || 20;
+            const totalPages = data.totalPages || 1;
+
+            const startItem = total === 0 ? 0 : (page - 1) * pageSize + 1;
+            const endItem = Math.min(page * pageSize, total);
+
+            document.getElementById('paginationInfo').textContent =
+                `Showing ${startItem}–${endItem} of ${total} menu items (Page ${page} of ${totalPages})`;
+
+            document.getElementById('btnPrevPage').disabled = (page <= 1);
+            document.getElementById('btnNextPage').disabled = (page >= totalPages);
+        }
+    </script>
+</body>
+</html>

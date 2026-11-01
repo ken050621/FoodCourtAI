@@ -156,7 +156,9 @@ def main():
             con_id = list(row['consequents'])[0]
             support = float(row['support'])
             confidence = float(row['confidence'])
-            lift = float(row['lift'])
+            # Database column "Lift" has precision NUMERIC(5, 4), which supports a max value of 9.9999.
+            # Clamp lift to 9.9999 to prevent PostgreSQL numeric field overflow while preserving schema.
+            lift = min(float(row['lift']), 9.9999)
             
             generated_pairs.append((ant_id, con_id))
             

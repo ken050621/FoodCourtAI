@@ -740,7 +740,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         // --- LIST VIEW ---
         let listPage = 1;
-        let listSortBy = 'date';
+        let listSortBy = 'id';
         let listSortDesc = true;
 
         const loadListOrders = async (isBackground = false) => {
@@ -788,12 +788,16 @@ document.addEventListener("DOMContentLoaded", async () => {
                     if (tbody.innerHTML !== html) tbody.innerHTML = html;
                 }
 
-                const pagText = `Page ${result.page} of ${result.totalPages || 1} (${result.totalItems} total orders)`;
+                const curPage = result.pagination ? result.pagination.currentPage : (result.page || 1);
+                const totPages = result.pagination ? result.pagination.totalPages : (result.totalPages || 1);
+                const totItems = result.pagination ? result.pagination.totalItems : (result.totalItems || 0);
+
+                const pagText = `Page ${curPage} of ${totPages} (${totItems} total orders)`;
                 if (document.getElementById("ordersPaginationInfo").textContent !== pagText) {
                     document.getElementById("ordersPaginationInfo").textContent = pagText;
                 }
-                document.getElementById("btnPrevPage").disabled = result.page <= 1;
-                document.getElementById("btnNextPage").disabled = result.page >= (result.totalPages || 1);
+                document.getElementById("btnPrevPage").disabled = curPage <= 1;
+                document.getElementById("btnNextPage").disabled = curPage >= totPages;
 
             } catch (err) {
                 if (!isBackground) console.error("Error loading list orders:", err);
@@ -829,11 +833,32 @@ document.addEventListener("DOMContentLoaded", async () => {
         await loadKanbanOrders(false);
         await loadListOrders(false);
 
-        // Remove old manual refresh code, replace with active tab polling
+        // Tab switch listeners to refresh on navigation
+        const listTabBtn = document.getElementById('list-tab');
+        if (listTabBtn) {
+            listTabBtn.addEventListener('shown.bs.tab', () => {
+                loadListOrders(false);
+            });
+        }
+        const kanbanTabBtn = document.getElementById('kanban-tab');
+        if (kanbanTabBtn) {
+            kanbanTabBtn.addEventListener('shown.bs.tab', () => {
+                loadKanbanOrders(false);
+            });
+        }
+
+        // Active tab polling (avoid re-rendering list while user is typing in search)
         setInterval(() => {
-            loadKanbanOrders(true);
-            loadListOrders(true);
-        }, 2000);
+            const isListActive = document.getElementById("list")?.classList.contains("active");
+            if (isListActive) {
+                const searchInput = document.getElementById("orderSearchInput");
+                if (document.activeElement !== searchInput) {
+                    loadListOrders(true);
+                }
+            } else {
+                loadKanbanOrders(true);
+            }
+        }, 3000);
 
         // Handle incoming dashboard link with status
         const urlParams = new URLSearchParams(window.location.search);

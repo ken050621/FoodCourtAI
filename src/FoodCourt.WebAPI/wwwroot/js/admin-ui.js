@@ -255,12 +255,42 @@ const AdminApi = {
         return await res.json();
     },
 
+    getMenuItems: async function(params = {}) {
+        const q = new URLSearchParams();
+        if (params.page) q.append('page', params.page);
+        if (params.pageSize) q.append('pageSize', params.pageSize);
+        if (params.search) q.append('search', params.search);
+        if (params.vendorId) q.append('vendorId', params.vendorId);
+        if (params.category) q.append('category', params.category);
+        if (params.isAvailable !== undefined && params.isAvailable !== null && params.isAvailable !== '') {
+            q.append('isAvailable', params.isAvailable);
+        }
+        if (params.sortBy) q.append('sortBy', params.sortBy);
+        if (params.sortDesc !== undefined) q.append('sortDesc', params.sortDesc);
+
+        const res = await fetch(`/api/admin/menu-items?${q.toString()}`, { cache: 'no-store' });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to fetch menu items');
+        }
+        return await res.json();
+    },
+
+    getMenuItemFilterOptions: async function() {
+        const res = await fetch('/api/admin/menu-items/filters', { cache: 'no-store' });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to fetch menu item filter options');
+        }
+        return await res.json();
+    },
+
     getDailyReport: async function(startDate, endDate) {
         const params = new URLSearchParams();
         if (startDate) params.append('startDate', startDate);
         if (endDate) params.append('endDate', endDate);
 
-        const res = await fetch(`/api/admin/reports/daily?${params.toString()}`);
+        const res = await fetch(`/api/admin/reports/daily?${params.toString()}`, { cache: 'no-store' });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.message || 'Failed to fetch daily report');
@@ -273,10 +303,49 @@ const AdminApi = {
         if (startDate) params.append('startDate', startDate);
         if (endDate) params.append('endDate', endDate);
 
-        const res = await fetch(`/api/admin/reports/monthly?${params.toString()}`);
+        const res = await fetch(`/api/admin/reports/monthly?${params.toString()}`, { cache: 'no-store' });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.message || 'Failed to fetch monthly report');
+        }
+        return await res.json();
+    },
+
+    getYearlyReport: async function(startDate, endDate) {
+        const params = new URLSearchParams();
+        if (startDate) params.append('startDate', startDate);
+        if (endDate) params.append('endDate', endDate);
+
+        const res = await fetch(`/api/admin/reports/yearly?${params.toString()}`, { cache: 'no-store' });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to fetch yearly report');
+        }
+        return await res.json();
+    },
+
+    getVendorPerformanceReport: async function(startDate, endDate) {
+        const params = new URLSearchParams();
+        if (startDate) params.append('startDate', startDate);
+        if (endDate) params.append('endDate', endDate);
+
+        const res = await fetch(`/api/admin/reports/vendor-performance?${params.toString()}`, { cache: 'no-store' });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to fetch vendor performance report');
+        }
+        return await res.json();
+    },
+
+    getTopItemsReport: async function(startDate, endDate) {
+        const params = new URLSearchParams();
+        if (startDate) params.append('startDate', startDate);
+        if (endDate) params.append('endDate', endDate);
+
+        const res = await fetch(`/api/admin/reports/top-items?${params.toString()}`, { cache: 'no-store' });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to fetch top selling items report');
         }
         return await res.json();
     },

@@ -277,7 +277,8 @@ namespace FoodCourt.WebAPI.Controllers
             // Determine overall status for UI (worst case logic)
             var allStatuses = order.VendorOrders.Select(vo => vo.Status).ToList();
             var overallStatus = "Pending";
-            if (allStatuses.All(s => s == "Ready")) overallStatus = "Ready";
+            if (allStatuses.Any() && allStatuses.All(s => s == "Completed")) overallStatus = "Completed";
+            else if (allStatuses.Any() && allStatuses.All(s => s == "Ready" || s == "Completed")) overallStatus = "Ready";
             else if (allStatuses.Any(s => s == "Preparing" || s == "Ready")) overallStatus = "Preparing";
 
             var result = new
