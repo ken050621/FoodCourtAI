@@ -53,6 +53,7 @@ namespace FoodCourt.WebAPI.Controllers
             // Recent Orders (Top 5 actual Orders)
             var recentOrdersList = await _context.Orders
                 .Include(o => o.VendorOrders)
+                .Where(o => o.PaymentStatus == "Paid" || o.PaymentMethod == "cash")
                 .OrderByDescending(o => o.CreatedAt)
                 .Take(5)
                 .ToListAsync();
@@ -60,7 +61,8 @@ namespace FoodCourt.WebAPI.Controllers
             var recentOrders = recentOrdersList.Select(o => {
                 var allStatuses = o.VendorOrders.Select(vo => vo.Status).ToList();
                 var overallStatus = "Pending";
-                if (allStatuses.Any() && allStatuses.All(s => s == "Ready" || s == "Completed")) overallStatus = "Ready";
+                if (allStatuses.Any() && allStatuses.All(s => s == "Completed")) overallStatus = "Completed";
+                else if (allStatuses.Any() && allStatuses.All(s => s == "Ready" || s == "Completed")) overallStatus = "Ready";
                 else if (allStatuses.Any(s => s == "Preparing" || s == "Ready")) overallStatus = "Preparing";
 
                 return new {

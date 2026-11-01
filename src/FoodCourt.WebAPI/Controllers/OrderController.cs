@@ -14,12 +14,14 @@ namespace FoodCourt.WebAPI.Controllers
         private readonly FoodCourtDbContext _context;
         private readonly Services.ToyyibPayService _toyyibPayService;
         private readonly ILogger<OrderController> _logger;
+        private readonly IConfiguration _configuration;
 
-        public OrderController(FoodCourtDbContext context, Services.ToyyibPayService toyyibPayService, ILogger<OrderController> logger)
+        public OrderController(FoodCourtDbContext context, Services.ToyyibPayService toyyibPayService, ILogger<OrderController> logger, IConfiguration configuration)
         {
             _context = context;
             _toyyibPayService = toyyibPayService;
             _logger = logger;
+            _configuration = configuration;
         }
 
         // POST: api/order
@@ -29,13 +31,35 @@ namespace FoodCourt.WebAPI.Controllers
             if (request.Items == null || !request.Items.Any())
                 return BadRequest("Order must contain items");
 
-            // 1. Get or Create Table
-            var table = await _context.Tables.FirstOrDefaultAsync(t => t.TableNumber == request.TableNo);
+            // 1. Validate Table against existing tables (Never auto-create arbitrary tables from untrusted input)
+            var trimmedTableNo = request.TableNo?.Trim();
+            if (string.IsNullOrWhiteSpace(trimmedTableNo) || trimmedTableNo.Length > 20)
+                return BadRequest(new { message = "Valid table number is required (maximum 20 characters)." });
+
+            var table = await _context.Tables.FirstOrDefaultAsync(t =>
+                t.TableNumber.ToLower() == trimmedTableNo.ToLower() ||
+                t.TableNumber.ToLower() == "table " + trimmedTableNo.ToLower());
+
+            if (table == null && int.TryParse(trimmedTableNo, out int num))
+            {
+                table = await _context.Tables.FirstOrDefaultAsync(t =>
+                    t.TableNumber == num.ToString() || t.TableNumber == $"Table {num}");
+            }
+
             if (table == null)
             {
-                table = new Table { TableNumber = request.TableNo };
-                _context.Tables.Add(table);
-                await _context.SaveChangesAsync();
+                return BadRequest(new { message = $"Table '{trimmedTableNo}' is not a recognized table. Please check your table number or scan a table QR code." });
+            }
+
+            // Validate item request constraints
+            foreach (var item in request.Items)
+            {
+                if (item.Qty <= 0 || item.Qty > 100)
+                    return BadRequest(new { message = "Item quantity must be between 1 and 100." });
+                if (!string.IsNullOrEmpty(item.Notes) && item.Notes.Length > 200)
+                    return BadRequest(new { message = "Item notes cannot exceed 200 characters." });
+                if (!string.IsNullOrEmpty(item.Customizations) && item.Customizations.Length > 500)
+                    return BadRequest(new { message = "Item customizations cannot exceed 500 characters." });
             }
 
             // 2. Fetch all requested MenuItems to calculate secure prices
@@ -51,11 +75,11 @@ namespace FoodCourt.WebAPI.Controllers
             // 2.1 Calculate totals per menu item to check stock
             var itemQuantities = request.Items.GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.Sum(i => i.Qty));
 
-            foreach(var mi in menuItems) 
+            foreach(var mi in menuItems)
             {
                 if (itemQuantities.ContainsKey(mi.MenuItemId))
                 {
-                    if (itemQuantities[mi.MenuItemId] > mi.StockQuantity) 
+                    if (itemQuantities[mi.MenuItemId] > mi.StockQuantity)
                     {
                         return BadRequest(new { message = $"Not enough stock for {mi.Name}. Only {mi.StockQuantity} remaining." });
                     }
@@ -140,14 +164,14 @@ namespace FoodCourt.WebAPI.Controllers
                 grandTotal = grandTotal * 0.90m;
             }
             order.TotalAmount = grandTotal;
-            
+
             // Deduct stock and update availability
-            foreach(var mi in menuItems) 
+            foreach(var mi in menuItems)
             {
                 if (itemQuantities.ContainsKey(mi.MenuItemId))
                 {
                     mi.StockQuantity -= itemQuantities[mi.MenuItemId];
-                    if (mi.StockQuantity <= 0) 
+                    if (mi.StockQuantity <= 0)
                     {
                         mi.StockQuantity = 0;
                         mi.IsAvailable = false;
@@ -161,12 +185,16 @@ namespace FoodCourt.WebAPI.Controllers
                 string? paymentUrl = null;
                 if (paymentMethod == "fpx")
                 {
-                    string baseUrl = $"{Request.Scheme}://{Request.Host}";
+                    string baseUrl = !string.IsNullOrWhiteSpace(_configuration["PublicBaseUrl"])
+                        ? _configuration["PublicBaseUrl"].TrimEnd('/')
+                        : (Request.Headers.TryGetValue("X-Forwarded-Host", out var fHost) && !string.IsNullOrWhiteSpace(fHost)
+                            ? $"{(Request.Headers.TryGetValue("X-Forwarded-Proto", out var fProto) && !string.IsNullOrWhiteSpace(fProto) ? fProto.ToString() : Request.Scheme)}://{fHost}".TrimEnd('/')
+                            : $"{Request.Scheme}://{Request.Host}".TrimEnd('/'));
                     string returnUrl = $"{baseUrl}/api/payment/return?order_id={order.OrderId}";
                     string callbackUrl = $"{baseUrl}/api/payment/callback";
 
                     var (success, billCode, url, errorMessage) = await _toyyibPayService.CreateBillAsync(order, returnUrl, callbackUrl);
-                    
+
                     if (success)
                     {
                         order.ToyyibPayBillCode = billCode;
@@ -264,8 +292,8 @@ namespace FoodCourt.WebAPI.Controllers
                     vendorOrderId = vo.VendorOrderId,
                     vendorName = vo.Vendor?.VendorName,
                     status = vo.Status,
-                    items = vo.OrderItems.Select(oi => new { 
-                        name = oi.MenuItem?.Name, 
+                    items = vo.OrderItems.Select(oi => new {
+                        name = oi.MenuItem?.Name,
                         qty = oi.Quantity,
                         price = oi.UnitPrice,
                         notes = oi.Notes,
@@ -292,7 +320,7 @@ namespace FoodCourt.WebAPI.Controllers
                     .ThenInclude(o => o!.Table)
                 .Include(vo => vo.OrderItems)
                     .ThenInclude(oi => oi.MenuItem)
-                .Where(vo => vo.VendorId == vendorId && 
+                .Where(vo => vo.VendorId == vendorId &&
                             (vo.Order!.PaymentMethod == "cash" || vo.Order!.PaymentStatus == "Paid"))
                 .OrderByDescending(vo => vo.Order!.CreatedAt)
                 .ToListAsync();

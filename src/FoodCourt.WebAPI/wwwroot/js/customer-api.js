@@ -22,6 +22,22 @@ const CustomerApi = {
         return [];
     },
 
+    checkStock: async function(itemIds) {
+        try {
+            const res = await fetch('/api/menuitem/check-stock', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(itemIds)
+            });
+            if (res.ok) {
+                return await res.json();
+            }
+        } catch (e) {
+            console.warn("Stock check failed", e);
+        }
+        return [];
+    },
+
     getRecommendations: async function(cartItems, vendorId) {
         const cartItemIds = cartItems ? cartItems.map(i => i.id) : [];
         const res = await fetch('/api/menuitem/recommendations', {

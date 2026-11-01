@@ -48,8 +48,21 @@ namespace FoodCourt.WebAPI.Controllers
             return Ok(menuItems);
         }
 
-
-
+        [HttpPost("check-stock")]
+        public async Task<IActionResult> CheckStock([FromBody] List<int>? itemIds)
+        {
+            var ids = itemIds?.Where(id => id > 0).Distinct().ToList() ?? new List<int>();
+            var items = await _context.MenuItems
+                .Where(m => ids.Contains(m.MenuItemId))
+                .Select(m => new {
+                    id = m.MenuItemId,
+                    name = m.Name,
+                    stock = m.StockQuantity,
+                    isAvailable = m.IsAvailable
+                })
+                .ToListAsync();
+            return Ok(items);
+        }
 
         [HttpPost("recommendations")]
         public async Task<IActionResult> GetRecommendations([FromBody] List<int>? cartItemIds)

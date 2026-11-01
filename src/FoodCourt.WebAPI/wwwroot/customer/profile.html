@@ -83,27 +83,38 @@
                     return;
                 }
 
+                function escapeHtml(str) {
+                    if (str === null || str === undefined) return '';
+                    return String(str)
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/'/g, '&#39;');
+                }
+
                 container.innerHTML = '';
                 history.forEach(order => {
                     const date = new Date(order.createdAt).toLocaleString();
-                    let itemsHtml = order.items.map(i => `
+                    let itemsHtml = (order.items || []).map(i => `
                         <div class="d-flex justify-content-between small mb-1">
-                            <span>${i.qty}x ${i.name} <span class="text-muted">(${i.vendorName})</span></span>
-                            <span class="fw-bold">RM ${i.subtotal.toFixed(2)}</span>
+                            <span>${Number(i.qty || 1)}x ${escapeHtml(i.name)} <span class="text-muted">(${escapeHtml(i.vendorName)})</span></span>
+                            <span class="fw-bold">RM ${Number(i.subtotal || 0).toFixed(2)}</span>
                         </div>
                     `).join('');
 
+                    const safeStatusBadge = order.paymentStatus === 'Paid' ? 'bg-success' : 'bg-warning text-dark';
                     const card = `
                         <div class="card shadow-sm border-0 rounded-4 mb-3">
                             <div class="card-body p-3 p-md-4">
                                 <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-3">
                                     <div>
-                                        <div class="fw-bold">Order #${order.id}</div>
-                                        <div class="text-muted small">${date}</div>
+                                        <div class="fw-bold">Order #${Number(order.id)}</div>
+                                        <div class="text-muted small">${escapeHtml(date)}</div>
                                     </div>
                                     <div class="text-end">
-                                        <span class="badge ${order.paymentStatus === 'Paid' ? 'bg-success' : 'bg-warning text-dark'} mb-1">${order.paymentStatus}</span>
-                                        <div class="fw-bold text-accent fs-5">RM ${order.total.toFixed(2)}</div>
+                                        <span class="badge ${safeStatusBadge} mb-1">${escapeHtml(order.paymentStatus)}</span>
+                                        <div class="fw-bold text-accent fs-5">RM ${Number(order.total || 0).toFixed(2)}</div>
                                     </div>
                                 </div>
                                 <div>

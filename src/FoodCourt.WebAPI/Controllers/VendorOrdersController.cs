@@ -153,6 +153,7 @@ namespace FoodCourt.WebAPI.Controllers
                 pendingCount = allStatuses.Count(s => s == "Pending"),
                 preparingCount = allStatuses.Count(s => s == "Preparing"),
                 readyCount = allStatuses.Count(s => s == "Ready"),
+                completedCount = allStatuses.Count(s => s == "Completed"),
                 todayRevenue = todayRevenue,
                 recentOrders = recentOrders
             });

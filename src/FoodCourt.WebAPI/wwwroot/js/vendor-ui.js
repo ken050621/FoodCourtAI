@@ -1,5 +1,36 @@
 document.addEventListener("DOMContentLoaded", async () => {
-    
+
+    // HTML & Attribute Escaping Helpers to prevent XSS
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    function sanitizeUrl(url) {
+        if (!url) return '';
+        const trimmed = String(url).trim();
+        if (trimmed.startsWith('//') || trimmed.startsWith('/\\')) return '';
+        if (trimmed.startsWith('/')) return trimmed;
+        if (trimmed.startsWith('https://')) return trimmed;
+        if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) return trimmed;
+        return '';
+    }
+
     // 1. Login Form Handling
     const loginForm = document.getElementById("vendorLoginForm");
     if (loginForm) {
@@ -66,17 +97,17 @@ document.addEventListener("DOMContentLoaded", async () => {
                     dashSortBy = sortKey;
                     dashSortDesc = false;
                 }
-                
+
                 // Update icons
                 document.querySelectorAll(".sortable-header i").forEach(i => {
                     i.className = "bi bi-arrow-down-up ms-1 text-muted small";
                 });
-                
+
                 const icon = th.querySelector("i");
                 if (icon) {
                     icon.className = dashSortDesc ? "bi bi-arrow-down ms-1 small" : "bi bi-arrow-up ms-1 small";
                 }
-                
+
                 renderDashboardOrders();
             });
         });
@@ -85,9 +116,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (!lastStats || !lastStats.recentOrders) return;
             const tbody = document.getElementById("recentOrdersTbody");
             if (!tbody) return;
-            
+
             let term = searchInput ? searchInput.value.toLowerCase() : '';
-            let filtered = lastStats.recentOrders.filter(o => 
+            let filtered = lastStats.recentOrders.filter(o =>
                 o.orderId.toString().includes(term) || o.status.toLowerCase().includes(term)
             );
 
@@ -115,10 +146,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                     html += `
                         <tr>
-                            <td class="fw-bold ps-4">#${o.orderId}</td>
-                            <td><span class="badge ${badge}">${o.status}</span></td>
-                            <td class="text-accent fw-bold">RM ${o.vendorTotal.toFixed(2)}</td>
-                            <td class="text-muted small pe-4">${o.time}</td>
+                            <td class="fw-bold ps-4">#${escapeHtml(o.orderId)}</td>
+                            <td><span class="badge ${badge}">${escapeHtml(o.status)}</span></td>
+                            <td class="text-accent fw-bold">RM ${Number(o.vendorTotal || 0).toFixed(2)}</td>
+                            <td class="text-muted small pe-4">${escapeHtml(o.time)}</td>
                         </tr>
                     `;
                 });
@@ -134,20 +165,20 @@ document.addEventListener("DOMContentLoaded", async () => {
             try {
                 const stats = await window.VendorApi.getDashboardStats();
                 lastStats = stats;
-                
+
                 const nameEls = document.querySelectorAll(".vendor-name-display");
                 nameEls.forEach(el => el.textContent = stats.vendorName);
 
                 document.getElementById("statTotalOrders").textContent = stats.totalOrders;
                 const elRev = document.getElementById("statRevenue");
                 if (elRev) elRev.textContent = "RM " + stats.todayRevenue.toFixed(2);
-                
+
                 const elComp = document.getElementById("statCompleted");
                 if (elComp) {
                     const completed = stats.completedCount !== undefined ? stats.completedCount : (stats.totalOrders - (stats.pendingCount + stats.preparingCount + stats.readyCount));
                     elComp.textContent = completed > 0 ? completed : 0;
                 }
-                
+
                 document.getElementById("statPending").textContent = stats.pendingCount;
                 document.getElementById("statPreparing").textContent = stats.preparingCount;
                 document.getElementById("statReady").textContent = stats.readyCount;
@@ -172,13 +203,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         const searchInput = document.querySelector('input[placeholder="Search menu..."]');
         const categorySelect = document.querySelector('select.form-select');
         let currentItems = [];
-        
+
         // Image Drag and Drop Logic
         const dropZone = document.getElementById("imageDropZone");
         const fileInput = document.getElementById("itemImage");
         const imgPreview = document.getElementById("imagePreview");
         const dropText = document.getElementById("imageDropText");
-        
+
         const updateImagePreview = (file) => {
             if (file) {
                 const reader = new FileReader();
@@ -197,7 +228,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (dropZone && fileInput) {
             dropZone.addEventListener("click", () => fileInput.click());
-            
+
             fileInput.addEventListener("change", (e) => {
                 if (e.target.files.length > 0) {
                     updateImagePreview(e.target.files[0]);
@@ -223,12 +254,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                 }
             });
         }
-        
-        
+
+
         // --- CUSTOMIZATION LOGIC ---
         const customizationsContainer = document.getElementById("customizationSectionsContainer");
         const btnAddSection = document.getElementById("btnAddSection");
-        
+
         const PRESETS = {
             spiciness: { name: "Spiciness", options: [{name: "No Spicy"}, {name: "Less Spicy"}, {name: "Normal Spicy"}] },
             sauce: { name: "Sauce", options: [{name: "No Sauce"}, {name: "Sauce on Side"}, {name: "Extra Sauce"}] },
@@ -239,7 +270,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const renderCustomizations = (sections) => {
             customizationsContainer.innerHTML = '';
-            
+
             const safeSections = sections || [];
             if (typeof PRESETS !== 'undefined') {
                 document.querySelectorAll('.btnAddPreset').forEach(btn => {
@@ -264,12 +295,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             sections.forEach((s, sIdx) => {
                 const sectionEl = document.createElement("div");
                 sectionEl.className = "border rounded p-2 bg-light customization-section";
-                
+
                 let optionsHtml = '';
                 s.options.forEach((o, oIdx) => {
                     optionsHtml += `
                         <div class="d-flex gap-2 mb-2 customization-option">
-                            <input type="text" class="form-control form-control-sm opt-name" value="${o.name}" placeholder="Option name (e.g. Less Spicy)" required>
+                            <input type="text" class="form-control form-control-sm opt-name" value="${escapeAttr(o.name)}" placeholder="Option name (e.g. Less Spicy)" required>
                             <button type="button" class="btn btn-sm btn-outline-danger btnRemoveOption"><i class="bi bi-x"></i></button>
                         </div>
                     `;
@@ -277,7 +308,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                 sectionEl.innerHTML = `
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <input type="text" class="form-control form-control-sm fw-bold sec-name" value="${s.name}" placeholder="Section Name (e.g. Spiciness)" required style="max-width: 200px;">
+                        <input type="text" class="form-control form-control-sm fw-bold sec-name" value="${escapeAttr(s.name)}" placeholder="Section Name (e.g. Spiciness)" required style="max-width: 200px;">
                         <div>
                             <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 btnAddOption"><i class="bi bi-plus"></i> Option</button>
                             <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 btnRemoveSection"><i class="bi bi-trash"></i></button>
@@ -324,7 +355,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 if (presetData) {
                     const current = getCustomizationsData();
                     const existingIndex = current.findIndex(sec => sec.name === presetData.name);
-                    
+
                     if (existingIndex !== -1) {
                         // Already exists, remove it (toggle off)
                         current.splice(existingIndex, 1);
@@ -337,7 +368,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
         });
 
-        
+
         if(customizationsContainer) {
             customizationsContainer.addEventListener("click", (e) => {
                 const btnAddOpt = e.target.closest(".btnAddOption");
@@ -378,22 +409,22 @@ document.addEventListener("DOMContentLoaded", async () => {
             document.getElementById("itemDesc").value = item.description || '';
             document.getElementById("itemPrice").value = item.price;
             document.getElementById("itemStock").value = (item.stock ?? item.stockQuantity ?? 10);
-            
+
             updateImagePreview(null);
             if(fileInput) fileInput.value = '';
-            
+
             if (item.img) {
                 imgPreview.src = item.img;
                 imgPreview.classList.remove("d-none");
                 dropText.classList.add("d-none");
             }
-            
+
             if (item.modifiers) {
                 renderCustomizations(item.modifiers);
             } else {
                 renderCustomizations([]);
             }
-            
+
             document.querySelector('#addItemModal .modal-title').textContent = 'Edit Menu Item';
             const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('addItemModal'));
             modal.show();
@@ -412,7 +443,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteItemModal'));
                 confirmDeleteBtn.disabled = true;
                 confirmDeleteBtn.textContent = "Deleting...";
-                
+
                 try {
                     await window.VendorApi.deleteMenuItem(id);
                     await loadMenu(true);
@@ -430,11 +461,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             try {
                 const items = await window.VendorApi.getMenuItems();
                 currentItems = items;
-                
+
                 // Client-side filtering
                 const term = searchInput ? searchInput.value.toLowerCase() : '';
                 const cat = categorySelect ? categorySelect.value : 'All Categories';
-                
+
                 const filtered = items.filter(item => {
                     const matchName = item.name.toLowerCase().includes(term) || (item.description && item.description.toLowerCase().includes(term));
                     const matchCat = cat === 'All Categories' || item.category === cat;
@@ -447,31 +478,35 @@ document.addEventListener("DOMContentLoaded", async () => {
                 } else {
                     let html = '';
                     filtered.forEach(item => {
-                        const statusBadge = item.isAvailable 
-                            ? '<span class="badge bg-success">Available</span>' 
+                        const statusBadge = item.isAvailable
+                            ? '<span class="badge bg-success">Available</span>'
                             : '<span class="badge bg-secondary">Unavailable</span>';
-                        
-                        const imgTag = item.img ? `<img src="${item.img}" alt="${item.name}" class="rounded" style="width: 40px; height: 40px; object-fit: cover;">` : '<div class="rounded bg-light" style="width: 40px; height: 40px;"></div>';
-                        
+
+                        const safeName = escapeHtml(item.name);
+                        const safeAttrTitle = escapeAttr(item.name);
+                        const safeImg = item.img ? escapeAttr(sanitizeUrl(item.img)) : '';
+                        const imgTag = safeImg ? `<img src="${safeImg}" alt="${safeAttrTitle}" class="rounded" style="width: 40px; height: 40px; object-fit: cover;">` : '<div class="rounded bg-light" style="width: 40px; height: 40px;"></div>';
+                        const safeId = escapeAttr(item.id);
+
                         html += `
                             <tr>
                                 <td class="ps-4">${imgTag}</td>
                                 <td>
-                                    <div class="fw-bold">${item.name}</div>
-                                    <div class="small text-muted text-truncate" style="max-width: 250px;">${item.description || ''}</div>
+                                    <div class="fw-bold">${safeName}</div>
+                                    <div class="small text-muted text-truncate" style="max-width: 250px;">${escapeHtml(item.description || '')}</div>
                                 </td>
-                                <td><span class="badge bg-light text-dark border">${item.category}</span></td>
-                                <td class="fw-bold text-accent">RM ${item.price.toFixed(2)}</td>
-                                <td>${(item.stock ?? item.stockQuantity ?? 0)}</td>
+                                <td><span class="badge bg-light text-dark border">${escapeHtml(item.category || '')}</span></td>
+                                <td class="fw-bold text-accent">RM ${Number(item.price || 0).toFixed(2)}</td>
+                                <td>${Number(item.stock ?? item.stockQuantity ?? 0)}</td>
                                 <td>${statusBadge}</td>
                                 <td class="pe-4">
-                                    <button class="btn btn-sm btn-outline-secondary me-1 toggle-avail-btn" data-id="${item.id}" title="Toggle Availability">
+                                    <button class="btn btn-sm btn-outline-secondary me-1 toggle-avail-btn" data-id="${safeId}" title="Toggle Availability">
                                         <i class="bi bi-power"></i>
                                     </button>
-                                    <button class="btn btn-sm btn-outline-primary me-1 edit-btn" data-id="${item.id}" title="Edit Item">
+                                    <button class="btn btn-sm btn-outline-primary me-1 edit-btn" data-id="${safeId}" title="Edit Item">
                                         <i class="bi bi-pencil"></i>
                                     </button>
-                                    <button class="btn btn-sm btn-outline-danger delete-btn" data-id="${item.id}" title="Delete Item">
+                                    <button class="btn btn-sm btn-outline-danger delete-btn" data-id="${safeId}" title="Delete Item">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </td>
@@ -517,7 +552,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (searchInput) searchInput.addEventListener('input', () => loadMenu(false));
         if (categorySelect) categorySelect.addEventListener('change', () => loadMenu(false));
-        
+
         const addItemForm = document.getElementById('addItemForm');
         if (addItemForm) {
             addItemForm.addEventListener('submit', async (e) => {
@@ -526,7 +561,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const origText = btn.textContent;
                 btn.disabled = true;
                 btn.textContent = 'Saving...';
-                
+
                 try {
                     const id = document.getElementById("itemId").value;
                     const name = document.getElementById("itemName").value;
@@ -534,9 +569,16 @@ document.addEventListener("DOMContentLoaded", async () => {
                     const desc = document.getElementById("itemDesc").value;
                     const price = document.getElementById("itemPrice").value;
                     const stock = document.getElementById("itemStock").value;
+                    const stockNum = parseInt(stock, 10);
+                    if (isNaN(stockNum) || stockNum < 0 || stockNum > 100) {
+                        alert("Stock quantity must be between 0 and 100.");
+                        btn.disabled = false;
+                        btn.textContent = origText;
+                        return;
+                    }
                     const imgFile = document.getElementById("itemImage").files[0];
                     const customConfig = JSON.stringify(getCustomizationsData());
-                    
+
                     const fd = new FormData();
                     fd.append('Name', name);
                     fd.append('Category', cat);
@@ -554,12 +596,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                         fd.append('IsAvailable', true);
                         await window.VendorApi.addMenuItem(fd);
                     }
-                    
+
                     const modal = bootstrap.Modal.getInstance(document.getElementById('addItemModal'));
                     modal.hide();
                     addItemForm.reset();
                     updateImagePreview(null);
-                    
+
                     await loadMenu(true);
                 } catch (err) {
                     alert(err.message || 'Failed to save menu item');
@@ -569,7 +611,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 }
             });
         }
-        
+
         // Reset modal on close
         const addItemModalEl = document.getElementById('addItemModal');
         if (addItemModalEl) {
@@ -583,7 +625,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         await loadMenu();
-        
+
         setInterval(() => {
             loadMenu(true);
         }, 8000);
@@ -601,12 +643,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.getElementById("kanban").addEventListener('click', async (e) => {
             const btnEl = e.target.closest('.transition-status-btn');
             if (!btnEl) return;
-            
+
             const id = btnEl.getAttribute('data-id');
             const nextStatus = btnEl.getAttribute('data-next');
             btnEl.disabled = true;
             btnEl.textContent = 'Updating...';
-            
+
             try {
                 await window.VendorApi.updateOrderStatus(id, nextStatus);
                 await loadKanbanOrders(true);
@@ -622,9 +664,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const loadKanbanOrders = async (isBackground = false) => {
             try {
-                const result = await window.VendorApi.getOrders(1, 100, '', 'Active', 'date', true); 
+                const result = await window.VendorApi.getOrders(1, 100, '', 'Active', 'date', true);
                 const orders = result.data;
-                
+
                 let pendingHtml = '';
                 let preparingHtml = '';
                 let readyHtml = '';
@@ -632,22 +674,25 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                 const createOrderCardHtml = (order) => {
                     let actionBtn = '';
+                    const safeOrderId = escapeAttr(order.id || order.orderId);
                     if(order.status === 'Pending') {
-                        actionBtn = `<button class="btn btn-pos btn-pos-primary w-100 mt-2 transition-status-btn" data-id="${order.id}" data-next="Preparing">Accept & Prepare</button>`;
+                        actionBtn = `<button class="btn btn-pos btn-pos-primary w-100 mt-2 transition-status-btn" data-id="${safeOrderId}" data-next="Preparing">Accept & Prepare</button>`;
                     } else if(order.status === 'Preparing') {
-                        actionBtn = `<button class="btn btn-pos btn-success w-100 mt-2 transition-status-btn" data-id="${order.id}" data-next="Ready">Mark Ready</button>`;
+                        actionBtn = `<button class="btn btn-pos btn-success w-100 mt-2 transition-status-btn" data-id="${safeOrderId}" data-next="Ready">Mark Ready</button>`;
                     } else if (order.status === 'Ready') {
-                        actionBtn = `<button class="btn btn-pos btn-dark w-100 mt-2 transition-status-btn" data-id="${order.id}" data-next="Completed">Complete (Handed Over)</button>`;
+                        actionBtn = `<button class="btn btn-pos btn-dark w-100 mt-2 transition-status-btn" data-id="${safeOrderId}" data-next="Completed">Complete (Handed Over)</button>`;
                     }
-                    let itemsHtml = order.items.map(i => {
+                    let itemsHtml = (order.items || []).map(i => {
                         let extras = [];
-                        if (i.customizations) extras.push(`<div class="small text-muted fst-italic ms-3">Config: ${i.customizations}</div>`);
-                        if (i.notes) extras.push(`<div class="small text-danger ms-3"><i class="bi bi-chat-left-text me-1"></i>${i.notes}</div>`);
+                        if (i.customizations) extras.push(`<div class="small text-muted fst-italic ms-3">Config: ${escapeHtml(i.customizations)}</div>`);
+                        if (i.notes) extras.push(`<div class="small text-danger ms-3"><i class="bi bi-chat-left-text me-1"></i>${escapeHtml(i.notes)}</div>`);
+                        const qty = Number(i.qty || i.quantity || 1);
+                        const priceVal = i.subtotal ? Number(i.subtotal) : i.price ? (Number(i.price) * qty) : 0;
                         return `
                         <div class="mb-2">
                             <div class="order-ticket-item d-flex justify-content-between mb-1">
-                                <span>${i.name} x ${i.qty || i.quantity}</span>
-                                <span>RM ${i.subtotal ? i.subtotal.toFixed(2) : i.price ? (i.price * i.qty).toFixed(2) : '0.00'}</span>
+                                <span>${escapeHtml(i.name)} x ${qty}</span>
+                                <span>RM ${priceVal.toFixed(2)}</span>
                             </div>
                             ${extras.join('')}
                         </div>`;
@@ -655,14 +700,14 @@ document.addEventListener("DOMContentLoaded", async () => {
                     return `
                         <div class="order-ticket mb-3 shadow-sm border-0">
                             <div class="order-ticket-header d-flex justify-content-between align-items-center mb-2">
-                                <span class="order-ticket-id fw-bold fs-5">#${order.orderId}</span>
-                                <span class="order-ticket-time text-muted small"><i class="bi bi-clock"></i> ${order.time}</span>
+                                <span class="order-ticket-id fw-bold fs-5">#${escapeHtml(order.orderId)}</span>
+                                <span class="order-ticket-time text-muted small"><i class="bi bi-clock"></i> ${escapeHtml(order.time)}</span>
                             </div>
-                            <div class="mb-3"><span class="badge bg-light text-dark border p-2"><i class="bi bi-geo-alt"></i> Table ${order.tableNumber}</span></div>
+                            <div class="mb-3"><span class="badge bg-light text-dark border p-2"><i class="bi bi-geo-alt"></i> Table ${escapeHtml(order.tableNumber)}</span></div>
                             <div class="order-ticket-items border-top pt-2">${itemsHtml}</div>
                             <div class="order-ticket-total d-flex justify-content-between fw-bold mt-2 pt-2 border-top">
                                 <span>Total</span>
-                                <span class="text-accent">RM ${order.vendorTotal.toFixed(2)}</span>
+                                <span class="text-accent">RM ${Number(order.vendorTotal || 0).toFixed(2)}</span>
                             </div>
                             ${actionBtn}
                         </div>
@@ -702,10 +747,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             try {
                 const search = document.getElementById("orderSearchInput").value;
                 const status = document.getElementById("orderStatusSelect").value;
-                
+
                 const result = await window.VendorApi.getOrders(listPage, 20, search, status, listSortBy, listSortDesc);
                 const tbody = document.getElementById("allOrdersTbody");
-                
+
                 if (result.data.length === 0) {
                     const emptyHtml = '<tr><td colspan="6" class="text-center py-4 text-muted">No orders found</td></tr>';
                     if (tbody.innerHTML !== emptyHtml) tbody.innerHTML = emptyHtml;
@@ -718,38 +763,38 @@ document.addEventListener("DOMContentLoaded", async () => {
                         if (o.status === 'Ready') badge = 'bg-success';
                         if (o.status === 'Completed') badge = 'bg-dark';
 
-                        let itemsHtmlList = o.items.map(i => {
-                        let text = `${i.qty || i.quantity}x ${i.name}`;
-                        if (i.customizations) text += ` (${i.customizations})`;
-                        if (i.notes) text += ` [${i.notes}]`;
-                        return text;
-                    }).join(', ');
-                    let itemsStr = itemsHtmlList;
+                        let itemsHtmlList = (o.items || []).map(i => {
+                            let text = `${Number(i.qty || i.quantity || 1)}x ${i.name || ''}`;
+                            if (i.customizations) text += ` (${i.customizations})`;
+                            if (i.notes) text += ` [${i.notes}]`;
+                            return text;
+                        }).join(', ');
+                        let itemsStr = itemsHtmlList;
 
                         html += `
                             <tr>
-                                <td class="fw-bold ps-4">#${o.orderId}</td>
+                                <td class="fw-bold ps-4">#${escapeHtml(o.orderId)}</td>
                                 <td>
-                                    <div>${new Date(o.created).toLocaleDateString()}</div>
-                                    <div class="small text-muted">${o.time}</div>
+                                    <div>${escapeHtml(new Date(o.created).toLocaleDateString())}</div>
+                                    <div class="small text-muted">${escapeHtml(o.time)}</div>
                                 </td>
-                                <td>${o.tableNumber}</td>
-                                <td><div class="text-truncate" style="max-width: 200px;" title="${itemsStr}">${itemsStr}</div></td>
-                                <td class="fw-bold text-accent">RM ${o.vendorTotal.toFixed(2)}</td>
-                                <td class="pe-4"><span class="badge ${badge}">${o.status}</span></td>
+                                <td>${escapeHtml(o.tableNumber)}</td>
+                                <td><div class="text-truncate" style="max-width: 200px;" title="${escapeAttr(itemsStr)}">${escapeHtml(itemsStr)}</div></td>
+                                <td class="fw-bold text-accent">RM ${Number(o.vendorTotal || 0).toFixed(2)}</td>
+                                <td class="pe-4"><span class="badge ${badge}">${escapeHtml(o.status)}</span></td>
                             </tr>
                         `;
                     });
                     if (tbody.innerHTML !== html) tbody.innerHTML = html;
                 }
-                
+
                 const pagText = `Page ${result.page} of ${result.totalPages || 1} (${result.totalItems} total orders)`;
                 if (document.getElementById("ordersPaginationInfo").textContent !== pagText) {
                     document.getElementById("ordersPaginationInfo").textContent = pagText;
                 }
                 document.getElementById("btnPrevPage").disabled = result.page <= 1;
                 document.getElementById("btnNextPage").disabled = result.page >= (result.totalPages || 1);
-                
+
             } catch (err) {
                 if (!isBackground) console.error("Error loading list orders:", err);
             }
@@ -757,7 +802,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         document.getElementById("orderSearchInput").addEventListener('input', () => { listPage = 1; loadListOrders(false); });
         document.getElementById("orderStatusSelect").addEventListener('change', () => { listPage = 1; loadListOrders(false); });
-        
+
         document.getElementById("btnPrevPage").addEventListener('click', () => { if(listPage > 1) { listPage--; loadListOrders(false); } });
         document.getElementById("btnNextPage").addEventListener('click', () => { listPage++; loadListOrders(false); });
 
@@ -770,11 +815,11 @@ document.addEventListener("DOMContentLoaded", async () => {
                     listSortBy = sortKey;
                     listSortDesc = sortKey === 'id' || sortKey === 'date';
                 }
-                
+
                 document.querySelectorAll('.sortable-list-header i').forEach(icon => icon.className = 'bi bi-arrow-down-up ms-1 text-muted small');
                 const icon = th.querySelector('i');
                 if (icon) icon.className = listSortDesc ? 'bi bi-arrow-down ms-1 small' : 'bi bi-arrow-up ms-1 small';
-                
+
                 listPage = 1;
                 loadListOrders(false);
             });
@@ -789,7 +834,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             loadKanbanOrders(true);
             loadListOrders(true);
         }, 2000);
-        
+
         // Handle incoming dashboard link with status
         const urlParams = new URLSearchParams(window.location.search);
         const filterStatus = urlParams.get('status');
@@ -800,7 +845,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 sel.value = filterStatus;
                 loadListOrders(false);
             }
-            
+
             // Switch to List View tab automatically
             const listTabEl = document.getElementById('list-tab');
             if (listTabEl) {

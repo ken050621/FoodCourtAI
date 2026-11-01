@@ -16,7 +16,7 @@
             <div class="sidebar-header d-flex align-items-center">
                 <a href="/admin/dashboard.html" class="text-decoration-none text-dark d-flex align-items-center"><i class="bi bi-shield-lock-fill text-accent me-2"></i> FC Admin</a>
             </div>
-            
+
             <div class="sidebar-nav">
                 <a href="/admin/dashboard.html" class="nav-link">
                     <i class="bi bi-speedometer2"></i> Dashboard
@@ -43,7 +43,7 @@
                     <i class="bi bi-cpu"></i> AI Recommendations
                 </a>
             </div>
-            
+
             <div class="sidebar-footer mt-auto">
                 <div class="d-flex align-items-center gap-2 text-muted small px-3 py-2 mb-2">
                     <i class="bi bi-person-circle"></i> <span id="adminNameDisplay">Admin</span>
@@ -116,10 +116,10 @@
         document.addEventListener("DOMContentLoaded", async () => {
             const user = await AdminApi.checkAuth();
             if (!user) return;
-            
+
             const adminNameEl = document.getElementById('adminNameDisplay');
             if (adminNameEl) adminNameEl.textContent = user.username;
-            
+
             await loadMembers();
         });
 
@@ -136,29 +136,56 @@
                 const res = await fetch('/api/admin/members');
                 if (!res.ok) throw new Error("Failed to load members");
                 const members = await res.json();
-                
+
                 const tbody = document.querySelector('#membersTable tbody');
                 tbody.innerHTML = '';
-                
+
                 if (members.length === 0) {
                     tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">No members found.</td></tr>`;
                     return;
                 }
-                
+
                 members.forEach(m => {
                     const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td class="ps-4">#${m.userId}</td>
-                        <td class="fw-bold">${m.username}</td>
-                        <td>${new Date(m.createdAt).toLocaleDateString()}</td>
-                        <td><span class="badge bg-secondary">${m.totalOrders}</span></td>
-                        <td class="fw-bold text-accent">RM ${m.totalSpending.toFixed(2)}</td>
-                        <td class="text-end pe-4">
-                            <button class="btn btn-sm btn-outline-primary" onclick="viewOrders(${m.userId}, '${m.username}')">
-                                <i class="bi bi-receipt"></i> View Orders
-                            </button>
-                        </td>
-                    `;
+
+                    const tdId = document.createElement('td');
+                    tdId.className = 'ps-4';
+                    tdId.textContent = `#${m.userId}`;
+
+                    const tdUser = document.createElement('td');
+                    tdUser.className = 'fw-bold';
+                    tdUser.textContent = m.username || '-';
+
+                    const tdDate = document.createElement('td');
+                    tdDate.textContent = m.createdAt ? new Date(m.createdAt).toLocaleDateString() : '-';
+
+                    const tdOrders = document.createElement('td');
+                    const badge = document.createElement('span');
+                    badge.className = 'badge bg-secondary';
+                    badge.textContent = m.totalOrders ?? 0;
+                    tdOrders.appendChild(badge);
+
+                    const tdSpent = document.createElement('td');
+                    tdSpent.className = 'fw-bold text-accent';
+                    tdSpent.textContent = `RM ${(m.totalSpending || 0).toFixed(2)}`;
+
+                    const tdAction = document.createElement('td');
+                    tdAction.className = 'text-end pe-4';
+                    const btn = document.createElement('button');
+                    btn.className = 'btn btn-sm btn-outline-primary';
+                    btn.innerHTML = '<i class="bi bi-receipt"></i> View Orders';
+                    btn.addEventListener('click', () => {
+                        viewOrders(m.userId, m.username);
+                    });
+                    tdAction.appendChild(btn);
+
+                    tr.appendChild(tdId);
+                    tr.appendChild(tdUser);
+                    tr.appendChild(tdDate);
+                    tr.appendChild(tdOrders);
+                    tr.appendChild(tdSpent);
+                    tr.appendChild(tdAction);
+
                     tbody.appendChild(tr);
                 });
             } catch (err) {
@@ -176,51 +203,85 @@
                     <div>Loading orders...</div>
                 </div>
             `;
-            
+
             const modal = new bootstrap.Modal(document.getElementById('memberOrdersModal'));
             modal.show();
-            
+
             try {
                 const res = await fetch(`/api/admin/members/${userId}/orders`);
                 if (!res.ok) throw new Error("Failed to load orders");
                 const orders = await res.json();
-                
+
                 if (orders.length === 0) {
                     container.innerHTML = `<div class="text-center text-muted py-4">No orders found for this member.</div>`;
                     return;
                 }
-                
+
                 container.innerHTML = '';
                 orders.forEach(order => {
-                    const date = new Date(order.createdAt).toLocaleString();
-                    let itemsHtml = order.items.map(i => `
-                        <div class="d-flex justify-content-between small mb-1">
-                            <span>${i.qty}x ${i.name} <span class="text-muted">(${i.vendorName})</span></span>
-                            <span class="fw-bold">RM ${i.subtotal.toFixed(2)}</span>
-                        </div>
-                    `).join('');
-
+                    const date = order.createdAt ? new Date(order.createdAt).toLocaleString() : '';
                     const badgeClass = order.paymentStatus === 'Paid' ? 'bg-success' : 'bg-warning text-dark';
-                    
-                    const card = `
-                        <div class="card shadow-sm border-0 rounded-4 mb-3 bg-light">
-                            <div class="card-body p-3">
-                                <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
-                                    <div>
-                                        <div class="fw-bold">Order #${order.id} <span class="badge ${badgeClass} ms-2">${order.paymentStatus}</span></div>
-                                        <div class="text-muted small">${date}</div>
-                                    </div>
-                                    <div class="text-end">
-                                        <div class="fw-bold text-accent fs-5">RM ${order.total.toFixed(2)}</div>
-                                    </div>
-                                </div>
-                                <div>
-                                    ${itemsHtml}
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                    container.innerHTML += card;
+
+                    const card = document.createElement('div');
+                    card.className = 'card shadow-sm border-0 rounded-4 mb-3 bg-light';
+
+                    const cardBody = document.createElement('div');
+                    cardBody.className = 'card-body p-3';
+
+                    const header = document.createElement('div');
+                    header.className = 'd-flex justify-content-between align-items-center mb-2 border-bottom pb-2';
+
+                    const titleCol = document.createElement('div');
+                    const titleDiv = document.createElement('div');
+                    titleDiv.className = 'fw-bold';
+                    titleDiv.textContent = `Order #${order.id} `;
+
+                    const badgeSpan = document.createElement('span');
+                    badgeSpan.className = `badge ${badgeClass} ms-2`;
+                    badgeSpan.textContent = order.paymentStatus || '';
+                    titleDiv.appendChild(badgeSpan);
+
+                    const dateDiv = document.createElement('div');
+                    dateDiv.className = 'text-muted small';
+                    dateDiv.textContent = date;
+                    titleCol.appendChild(titleDiv);
+                    titleCol.appendChild(dateDiv);
+
+                    const totalCol = document.createElement('div');
+                    totalCol.className = 'text-end';
+                    const totalDiv = document.createElement('div');
+                    totalDiv.className = 'fw-bold text-accent fs-5';
+                    totalDiv.textContent = `RM ${(order.total || 0).toFixed(2)}`;
+                    totalCol.appendChild(totalDiv);
+
+                    header.appendChild(titleCol);
+                    header.appendChild(totalCol);
+                    cardBody.appendChild(header);
+
+                    const itemsDiv = document.createElement('div');
+                    (order.items || []).forEach(i => {
+                        const row = document.createElement('div');
+                        row.className = 'd-flex justify-content-between small mb-1';
+
+                        const label = document.createElement('span');
+                        label.textContent = `${i.qty}x ${i.name} `;
+                        const vendor = document.createElement('span');
+                        vendor.className = 'text-muted';
+                        vendor.textContent = `(${i.vendorName || ''})`;
+                        label.appendChild(vendor);
+
+                        const subtotal = document.createElement('span');
+                        subtotal.className = 'fw-bold';
+                        subtotal.textContent = `RM ${(i.subtotal || 0).toFixed(2)}`;
+
+                        row.appendChild(label);
+                        row.appendChild(subtotal);
+                        itemsDiv.appendChild(row);
+                    });
+                    cardBody.appendChild(itemsDiv);
+
+                    card.appendChild(cardBody);
+                    container.appendChild(card);
                 });
             } catch (err) {
                 console.error(err);

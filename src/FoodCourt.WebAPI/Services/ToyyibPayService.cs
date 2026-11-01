@@ -39,8 +39,13 @@ namespace FoodCourt.WebAPI.Services
             long amountInCents = (long)(order.TotalAmount * 100);
 
             // Dynamic customer payor info
-            string payorName = order.Customer?.Username ?? (!string.IsNullOrWhiteSpace(order.Table?.TableNumber) ? $"Table {order.Table.TableNumber}" : "FoodCourt Guest");
-            string payorEmail = !string.IsNullOrWhiteSpace(order.Customer?.Username) ? $"{order.Customer.Username}@foodcourt.local" : "guest@foodcourt.local";
+            string rawName = order.Customer?.Username ?? (!string.IsNullOrWhiteSpace(order.Table?.TableNumber) ? $"Table {order.Table.TableNumber}" : "FoodCourt Customer");
+            string payorName = System.Text.RegularExpressions.Regex.Replace(rawName, @"[^\w\s-]", "").Trim();
+            if (string.IsNullOrWhiteSpace(payorName)) payorName = "FoodCourt Customer";
+            if (payorName.Length > 50) payorName = payorName.Substring(0, 50);
+
+            string cleanUser = order.Customer != null ? System.Text.RegularExpressions.Regex.Replace(order.Customer.Username, @"[^a-zA-Z0-9]", "").ToLowerInvariant() : "";
+            string payorEmail = !string.IsNullOrWhiteSpace(cleanUser) ? $"{cleanUser}@foodcourt.com" : "customer@foodcourt.com";
             string payorPhone = "0123456789";
 
             var postData = new Dictionary<string, string>

@@ -2,7 +2,38 @@
 // Handles DOM manipulation and UI rendering for the Customer Prototype.
 
 document.addEventListener("DOMContentLoaded", async function() {
-    
+
+    // HTML & Attribute Escaping Helpers to prevent XSS
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    function sanitizeUrl(url) {
+        if (!url) return '';
+        const trimmed = String(url).trim();
+        if (trimmed.startsWith('//') || trimmed.startsWith('/\\')) return '';
+        if (trimmed.startsWith('/')) return trimmed;
+        if (trimmed.startsWith('https://')) return trimmed;
+        if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) return trimmed;
+        return '';
+    }
+
     // QR Code / Table Scanned Logic
     const urlParams = new URLSearchParams(window.location.search);
     const tableParam = urlParams.get('table');
@@ -28,7 +59,7 @@ document.addEventListener("DOMContentLoaded", async function() {
     // ---------------------------------------------------------
     const unifiedMenuContainer = document.getElementById("unifiedMenuContainer");
     if (unifiedMenuContainer) {
-        
+
         let allFoodItems = [];
         let itemModalInstance = null;
         let currentSelectedItem = null;
@@ -42,7 +73,7 @@ document.addEventListener("DOMContentLoaded", async function() {
         const modalEl = document.getElementById('itemModal');
         if (modalEl) {
             itemModalInstance = new bootstrap.Modal(modalEl);
-            
+
             const notesField = document.getElementById('itemModalNotes');
             const charCounter = document.getElementById('notesCharCounter');
             if (notesField && charCounter) {
@@ -50,7 +81,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                     charCounter.textContent = `${notesField.value.length} / 250`;
                 });
             }
-            
+
             document.getElementById('itemModalQtyMinus').addEventListener('click', () => {
                 if (currentSelectedQty > 1) {
                     currentSelectedQty--;
@@ -70,18 +101,18 @@ document.addEventListener("DOMContentLoaded", async function() {
                 }
                 updateModalDisplay();
             });
-            
+
             document.getElementById('btnModalAddToCart').addEventListener('click', () => {
                 if (currentSelectedItem) {
                     let textNotes = document.getElementById('itemModalNotes').value.trim();
-                    
+
                     let selectedMods = [];
                     document.querySelectorAll('.modifier-radio:checked').forEach(radio => {
                         selectedMods.push(`${radio.getAttribute('data-section')}: ${radio.value}`);
                     });
-                    
+
                     let customizationsStr = selectedMods.length > 0 ? selectedMods.join(', ') : '';
-                    
+
                     let finalTitleSuffix = [];
                     if(customizationsStr) finalTitleSuffix.push(customizationsStr);
                     if(textNotes) finalTitleSuffix.push(textNotes);
@@ -90,26 +121,26 @@ document.addEventListener("DOMContentLoaded", async function() {
                     if (finalTitleSuffix.length > 0) {
                         cartItem.name = cartItem.name + ` (${finalTitleSuffix.join(' | ')})`;
                     }
-                    
+
                     cartItem.notes = textNotes;
                     cartItem.customizations = customizationsStr;
-                    
+
                     const cartBefore = CustomerApi.getCart();
-                    
+
                     // Bulletproof matching (Number coercion + alternative fields)
                     const currentInCart = cartBefore.filter(i => String(i.id) === String(currentSelectedItem.id)).reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
-                    
+
                     const rawStock = Number(currentSelectedItem.stock);
                     const stock = isNaN(rawStock) ? 0 : rawStock;
                     const remaining = Math.max(0, stock - currentInCart);
                     const reqQty = Number(currentSelectedQty) || 0;
-                    
+
                     if (reqQty <= 0) return;
 
                     let itemsToAdd = reqQty;
                     let showWarning = false;
                     let warningMsg = '';
-                    
+
                     if (currentInCart >= stock) {
                         itemsToAdd = 0;
                         showWarning = true;
@@ -129,7 +160,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                             window.renderRecommendations();
                         }
                     }
-                    
+
                     if (showWarning) {
                         try {
                             let container = document.getElementById('toast-container');
@@ -140,7 +171,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                                 container.style.zIndex = '1100';
                                 document.body.appendChild(container);
                             }
-                            
+
                             const toastHtml = `
                                 <div class="toast align-items-center text-bg-danger border-0 show" role="alert">
                                     <div class="d-flex">
@@ -159,10 +190,10 @@ document.addEventListener("DOMContentLoaded", async function() {
                         }
                         return; // CRITICAL: Stop execution here
                     }
-                    
+
                     const originalHtml = document.getElementById('btnModalAddToCart').innerHTML;
                     document.getElementById('btnModalAddToCart').innerHTML = '<i class="bi bi-check2"></i> Added';
-                    
+
                     setTimeout(() => {
                         itemModalInstance.hide();
                         document.getElementById('btnModalAddToCart').innerHTML = originalHtml;
@@ -275,7 +306,7 @@ document.addEventListener("DOMContentLoaded", async function() {
             const btnMinus = document.getElementById('itemModalQtyMinus');
             const btnAdd = document.getElementById('btnModalAddToCart');
             const stockWarning = document.getElementById('stockWarning');
-            
+
             let maxAddable = Infinity;
             if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
                 const existingCart = CustomerApi.getCart();
@@ -285,7 +316,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                 if (currentSelectedQty > maxAddable) {
                     currentSelectedQty = maxAddable;
                 }
-                
+
                 const availableToAdd = currentSelectedItem.stock - currentInCart - currentSelectedQty;
 
                 if (stockWarning) {
@@ -304,16 +335,16 @@ document.addEventListener("DOMContentLoaded", async function() {
                     }
                     stockWarning.classList.remove('d-none');
                 }
-                
+
                 if (btnPlus) btnPlus.disabled = currentSelectedQty >= maxAddable;
             } else {
                 if (btnPlus) btnPlus.disabled = false;
             }
 
             document.getElementById('itemModalQty').textContent = currentSelectedQty;
-            
+
             if (btnMinus) btnMinus.disabled = currentSelectedQty <= (maxAddable > 0 ? 1 : 0);
-            
+
             if (btnAdd) {
                 if (currentSelectedItem && typeof currentSelectedItem.stock === 'number') {
                     btnAdd.disabled = maxAddable <= 0 || currentSelectedQty <= 0 || currentSelectedQty > maxAddable;
@@ -321,7 +352,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                     btnAdd.disabled = currentSelectedQty <= 0;
                 }
             }
-            
+
             const total = (currentSelectedItem.price * currentSelectedQty).toFixed(2);
             document.getElementById('itemModalTotal').textContent = `RM ${total}`;
         };
@@ -331,7 +362,7 @@ document.addEventListener("DOMContentLoaded", async function() {
             currentSelectedItem = allFoodItems.find(i => i.id === id);
             if (!currentSelectedItem) { console.log("currentSelectedItem not found"); return; }
             console.log("currentSelectedItem found: " + currentSelectedItem.name);
-            
+
             let maxAddable = Infinity;
             if (typeof currentSelectedItem.stock === 'number') {
                 const existingCart = CustomerApi.getCart();
@@ -342,7 +373,7 @@ document.addEventListener("DOMContentLoaded", async function() {
             document.getElementById('itemModalName').textContent = currentSelectedItem.name;
             document.getElementById('itemModalDesc').textContent = currentSelectedItem.description || '';
             document.getElementById('itemModalPrice').textContent = `RM ${currentSelectedItem.price.toFixed(2)}`;
-            
+
             const imgContainer = document.getElementById('itemModalImageContainer');
             const imgElement = document.getElementById('itemModalImage');
             if (currentSelectedItem.img) {
@@ -354,34 +385,37 @@ document.addEventListener("DOMContentLoaded", async function() {
             }
 
             const notesField = document.getElementById('itemModalNotes');
-            
+
             if (notesField) {
                 notesField.value = '';
                 notesField.placeholder = "Add any additional requests or instructions...";
                 const charCounter = document.getElementById('notesCharCounter');
                 if (charCounter) charCounter.textContent = '0 / 250';
             }
-            
+
             const modContainer = document.getElementById('modifiersContainer');
             if (modContainer) {
                 modContainer.innerHTML = '';
                 if (currentSelectedItem.modifiers && currentSelectedItem.modifiers.length > 0) {
                     modContainer.innerHTML = `<label class="form-label text-muted small fw-bold mb-3">Customizations (Quick Requests)</label>`;
-                    
+
                     currentSelectedItem.modifiers.forEach((mod, sIdx) => {
                         let optionsHtml = '';
-                        mod.options.forEach((opt, oIdx) => {
+                        (mod.options || []).forEach((opt, oIdx) => {
+                            const optVal = escapeAttr(opt.name);
+                            const modVal = escapeAttr(mod.name);
+                            const optLabel = escapeHtml(opt.name);
                             optionsHtml += `
                                 <div class="form-check">
-                                    <input class="form-check-input modifier-radio" type="radio" name="mod_${sIdx}" id="mod_${sIdx}_${oIdx}" value="${opt.name}" data-section="${mod.name}">
-                                    <label class="form-check-label" for="mod_${sIdx}_${oIdx}">${opt.name}</label>
+                                    <input class="form-check-input modifier-radio" type="radio" name="mod_${sIdx}" id="mod_${sIdx}_${oIdx}" value="${optVal}" data-section="${modVal}">
+                                    <label class="form-check-label" for="mod_${sIdx}_${oIdx}">${optLabel}</label>
                                 </div>
                             `;
                         });
-                        
+
                         modContainer.innerHTML += `
                             <div>
-                                <label class="form-label text-dark small fw-bold mb-2">${mod.name}</label>
+                                <label class="form-label text-dark small fw-bold mb-2">${escapeHtml(mod.name)}</label>
                                 <div class="d-flex flex-wrap gap-3">
                                     ${optionsHtml}
                                 </div>
@@ -400,43 +434,47 @@ document.addEventListener("DOMContentLoaded", async function() {
         const renderUnifiedMenu = (vendorsData, searchQuery = '') => {
             let finalHtml = '';
             let hasResults = false;
-            
+
             const term = searchQuery.toLowerCase();
 
             vendorsData.forEach(v => {
                 // filter menu items
-                const filteredMenu = v.menu.filter(m => 
-                    m.name.toLowerCase().includes(term) || 
+                const filteredMenu = v.menu.filter(m =>
+                    m.name.toLowerCase().includes(term) ||
                     (m.description && m.description.toLowerCase().includes(term)) ||
                     v.name.toLowerCase().includes(term)
                 );
-                
+
                 if (filteredMenu.length === 0) return;
                 hasResults = true;
 
                 // Vendor Header
                 finalHtml += `
                     <div class="d-flex align-items-center mb-3 mt-4 pt-3 border-top">
-                        <h4 class="fw-bold mb-0">${v.name}</h4>
+                        <h4 class="fw-bold mb-0">${escapeHtml(v.name)}</h4>
                     </div>
                 `;
-                
+
                 let menuHtml = '<div class="row g-3">';
                 filteredMenu.forEach(item => {
                     const availableClass = item.isAvailable ? '' : 'opacity-50';
-                    const onClickAttr = item.isAvailable ? `onclick="window.openItemModal(${item.id})"` : '';
+                    const itemId = Number(item.id);
+                    const onClickAttr = item.isAvailable ? `onclick="window.openItemModal(${itemId})"` : '';
                     const cursorStyle = item.isAvailable ? 'cursor: pointer;' : 'cursor: not-allowed;';
-                    
+                    const safeItemName = escapeHtml(item.name);
+                    const safeAttrTitle = escapeAttr(item.name);
+                    const safeImg = item.img ? escapeAttr(sanitizeUrl(item.img)) : '';
+
                     menuHtml += `
                         <div class="col-12 col-md-6 col-lg-4">
                             <div class="food-card shadow-sm h-100 ${availableClass}" style="${cursorStyle}" ${onClickAttr}>
-                                ${item.img ? `<img src="${item.img}" class="food-img" alt="${item.name}">` : ''}
+                                ${safeImg ? `<img src="${safeImg}" class="food-img" alt="${safeAttrTitle}">` : ''}
                                 <div class="food-card-body p-3">
                                     <div class="d-flex justify-content-between align-items-start mb-2">
-                                        <div class="fw-bold text-dark">${item.name}</div>
-                                        <div class="text-accent fw-bold">RM${item.price.toFixed(2)}</div>
+                                        <div class="fw-bold text-dark">${safeItemName}</div>
+                                        <div class="text-accent fw-bold">RM${Number(item.price || 0).toFixed(2)}</div>
                                     </div>
-                                    <div class="text-muted small">${item.description || ''}</div>
+                                    <div class="text-muted small">${escapeHtml(item.description || '')}</div>
                                     ${!item.isAvailable ? '<div class="mt-2 badge bg-secondary">Sold Out</div>' : ''}
                                 </div>
                             </div>
@@ -446,7 +484,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                 menuHtml += '</div>';
                 finalHtml += menuHtml;
             });
-            
+
             if (!hasResults) {
                 finalHtml = '<div class="text-center text-muted py-5">No matching food or vendors found.</div>';
             }
@@ -481,7 +519,7 @@ document.addEventListener("DOMContentLoaded", async function() {
             if (badge1) badge1.textContent = currentComboItem1.category || 'Food';
             document.getElementById('comboItem1Name').textContent = currentComboItem1.name;
             document.getElementById('comboItem1Price').textContent = `RM ${currentComboItem1.price.toFixed(2)}`;
-            
+
             const stockEl1 = document.getElementById('comboItem1Stock');
             const cart = CustomerApi.getCart();
             const inCart1 = cart.filter(i => String(i.id) === String(currentComboItem1.id)).reduce((s, i) => s + (Number(i.qty) || 0), 0);
@@ -498,20 +536,23 @@ document.addEventListener("DOMContentLoaded", async function() {
                 if (currentComboItem1.modifiers && currentComboItem1.modifiers.length > 0) {
                     currentComboItem1.modifiers.forEach((sec, sIdx) => {
                         let optsHtml = '';
-                        sec.options.forEach((opt, oIdx) => {
+                        (sec.options || []).forEach((opt, oIdx) => {
+                            const optVal = escapeAttr(opt.name);
+                            const secVal = escapeAttr(sec.name);
+                            const optText = escapeHtml(opt.name);
                             const isChecked = '';
                             optsHtml += `
                                 <div class="form-check form-check-inline me-2">
-                                    <input class="form-check-input combo-item1-radio" type="radio" 
-                                           name="combo_item1_sec_${sIdx}" id="combo1_${sIdx}_${oIdx}" 
-                                           value="${opt.name}" data-section="${sec.name}" ${isChecked}>
-                                    <label class="form-check-label small" for="combo1_${sIdx}_${oIdx}">${opt.name}</label>
+                                    <input class="form-check-input combo-item1-radio" type="radio"
+                                           name="combo_item1_sec_${sIdx}" id="combo1_${sIdx}_${oIdx}"
+                                           value="${optVal}" data-section="${secVal}" ${isChecked}>
+                                    <label class="form-check-label small" for="combo1_${sIdx}_${oIdx}">${optText}</label>
                                 </div>
                             `;
                         });
                         mod1Container.innerHTML += `
                             <div>
-                                <label class="form-label text-dark small fw-bold mb-1">${sec.name}</label>
+                                <label class="form-label text-dark small fw-bold mb-1">${escapeHtml(sec.name)}</label>
                                 <div class="d-flex flex-wrap">${optsHtml}</div>
                             </div>
                         `;
@@ -542,20 +583,23 @@ document.addEventListener("DOMContentLoaded", async function() {
                 if (currentComboItem2.modifiers && currentComboItem2.modifiers.length > 0) {
                     currentComboItem2.modifiers.forEach((sec, sIdx) => {
                         let optsHtml = '';
-                        sec.options.forEach((opt, oIdx) => {
+                        (sec.options || []).forEach((opt, oIdx) => {
+                            const optVal = escapeAttr(opt.name);
+                            const secVal = escapeAttr(sec.name);
+                            const optText = escapeHtml(opt.name);
                             const isChecked = '';
                             optsHtml += `
                                 <div class="form-check form-check-inline me-2">
-                                    <input class="form-check-input combo-item2-radio" type="radio" 
-                                           name="combo_item2_sec_${sIdx}" id="combo2_${sIdx}_${oIdx}" 
-                                           value="${opt.name}" data-section="${sec.name}" ${isChecked}>
-                                    <label class="form-check-label small" for="combo2_${sIdx}_${oIdx}">${opt.name}</label>
+                                    <input class="form-check-input combo-item2-radio" type="radio"
+                                           name="combo_item2_sec_${sIdx}" id="combo2_${sIdx}_${oIdx}"
+                                           value="${optVal}" data-section="${secVal}" ${isChecked}>
+                                    <label class="form-check-label small" for="combo2_${sIdx}_${oIdx}">${optText}</label>
                                 </div>
                             `;
                         });
                         mod2Container.innerHTML += `
                             <div>
-                                <label class="form-label text-dark small fw-bold mb-1">${sec.name}</label>
+                                <label class="form-label text-dark small fw-bold mb-1">${escapeHtml(sec.name)}</label>
                                 <div class="d-flex flex-wrap">${optsHtml}</div>
                             </div>
                         `;
@@ -621,7 +665,7 @@ document.addEventListener("DOMContentLoaded", async function() {
             }
             fullData = newData;
             allFoodItems = newAllItems;
-            
+
             if (currentSelectedItem) {
                 const freshItem = allFoodItems.find(i => Number(i.id) === Number(currentSelectedItem.id));
                 if (freshItem) {
@@ -629,13 +673,13 @@ document.addEventListener("DOMContentLoaded", async function() {
                     currentSelectedItem.isAvailable = freshItem.isAvailable;
                 }
             }
-            
+
             const searchVal = searchInput ? searchInput.value : '';
             renderUnifiedMenu(fullData, searchVal);
         };
 
         let fullData = [];
-        
+
         // Initial setup
         const searchInput = document.getElementById("globalSearchInput");
         if (searchInput) {
@@ -643,7 +687,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                 renderUnifiedMenu(fullData, e.target.value);
             });
         }
-        
+
         await loadMenuData();
         setInterval(loadMenuData, 2000);
 
@@ -681,7 +725,15 @@ document.addEventListener("DOMContentLoaded", async function() {
                             badgeText = '<i class="bi bi-fire me-1"></i> Popular Combo';
                         }
 
+                        const safeRecName = escapeHtml(rec.name);
+                        const safeRecPrice = Number(rec.price || 0).toFixed(2);
+                        const safeRecId = Number(rec.id);
+
                         if (rec.pairedItem) {
+                            const safePairedName = escapeHtml(rec.pairedItem.name);
+                            const safePairedPrice = Number(rec.pairedItem.price || 0).toFixed(2);
+                            const safePairedId = Number(rec.pairedItem.id);
+                            const safeComboPrice = Number(rec.comboPrice || 0).toFixed(2);
                             recHtml += `
                                 <div class="col-12 col-md-4">
                                     <div class="card h-100 border shadow-sm rounded-3">
@@ -691,20 +743,20 @@ document.addEventListener("DOMContentLoaded", async function() {
                                                     <span class="badge ${badgeClass} small">${badgeText}</span>
                                                 </div>
                                                 <div class="fw-bold text-dark fs-6 mb-1">
-                                                    ${rec.pairedItem.name} + ${rec.name}
+                                                    ${safePairedName} + ${safeRecName}
                                                 </div>
                                                 <div class="text-muted small mb-2">
-                                                    <span class="text-dark fw-bold">RM ${rec.pairedItem.price.toFixed(2)}</span>
+                                                    <span class="text-dark fw-bold">RM ${safePairedPrice}</span>
                                                     <span class="mx-1">+</span>
-                                                    <span class="text-dark fw-bold">RM ${rec.price.toFixed(2)}</span>
+                                                    <span class="text-dark fw-bold">RM ${safeRecPrice}</span>
                                                 </div>
                                             </div>
                                             <div class="d-flex gap-2 mt-2 pt-2 border-top">
-                                                <button class="btn btn-sm btn-outline-secondary flex-grow-1" onclick="window.openItemModal(${rec.id})">
-                                                    + Item (RM ${rec.price.toFixed(2)})
+                                                <button class="btn btn-sm btn-outline-secondary flex-grow-1" onclick="window.openItemModal(${safeRecId})">
+                                                    + Item (RM ${safeRecPrice})
                                                 </button>
-                                                <button class="btn btn-sm btn-app btn-app-primary fw-bold flex-grow-1 text-white" onclick="window.openComboModal(${rec.pairedItem.id}, ${rec.id})">
-                                                    <i class="bi bi-plus-circle me-1"></i> Add Combo (RM ${rec.comboPrice.toFixed(2)})
+                                                <button class="btn btn-sm btn-app btn-app-primary fw-bold flex-grow-1 text-white" onclick="window.openComboModal(${safePairedId}, ${safeRecId})">
+                                                    <i class="bi bi-plus-circle me-1"></i> Add Combo (RM ${safeComboPrice})
                                                 </button>
                                             </div>
                                         </div>
@@ -720,11 +772,11 @@ document.addEventListener("DOMContentLoaded", async function() {
                                                 <div class="mb-2">
                                                     <span class="badge ${badgeClass} small">${badgeText}</span>
                                                 </div>
-                                                <div class="fw-bold text-dark fs-6 mb-1">${rec.name}</div>
-                                                <div class="text-accent fw-bold small mb-2">RM ${rec.price.toFixed(2)}</div>
+                                                <div class="fw-bold text-dark fs-6 mb-1">${safeRecName}</div>
+                                                <div class="text-accent fw-bold small mb-2">RM ${safeRecPrice}</div>
                                             </div>
                                             <div class="mt-2 pt-2 border-top">
-                                                <button class="btn btn-sm btn-app btn-app-primary fw-bold w-100 text-white" onclick="window.openItemModal(${rec.id})">
+                                                <button class="btn btn-sm btn-app btn-app-primary fw-bold w-100 text-white" onclick="window.openItemModal(${safeRecId})">
                                                     <i class="bi bi-plus-circle me-1"></i> Add to Cart
                                                 </button>
                                             </div>
@@ -840,17 +892,22 @@ document.addEventListener("DOMContentLoaded", async function() {
                     if (drink.modifiers && drink.modifiers.length > 0) {
                         drink.modifiers.forEach((sec, sIdx) => {
                             let pillsHtml = '';
-                            sec.options.forEach((opt, oIdx) => {
+                            (sec.options || []).forEach((opt, oIdx) => {
+                                const optVal = escapeAttr(opt.name);
+                                const secVal = escapeAttr(sec.name);
+                                const optText = escapeHtml(opt.name);
+                                const safeSecId = escapeAttr(sec.id || sIdx);
+                                const safeOptId = escapeAttr(opt.id || oIdx);
                                 pillsHtml += `
-                                    <input type="radio" class="btn-check quick-drink-mod-radio" 
-                                           name="quick_drink_sec_${sec.id}" id="qdrink_${sec.id}_${opt.id}" 
-                                           value="${opt.name}" data-section="${sec.name}">
-                                    <label class="btn btn-outline-secondary btn-sm py-0 px-2" for="qdrink_${sec.id}_${opt.id}" style="font-size: 0.75rem;">${opt.name}</label>
+                                    <input type="radio" class="btn-check quick-drink-mod-radio"
+                                           name="quick_drink_sec_${safeSecId}" id="qdrink_${safeSecId}_${safeOptId}"
+                                           value="${optVal}" data-section="${secVal}">
+                                    <label class="btn btn-outline-secondary btn-sm py-0 px-2" for="qdrink_${safeSecId}_${safeOptId}" style="font-size: 0.75rem;">${optText}</label>
                                 `;
                             });
                             modContainer.innerHTML += `
                                 <div class="d-flex align-items-center justify-content-between">
-                                    <span class="text-muted fw-bold me-2" style="font-size: 0.75rem;">${sec.name}:</span>
+                                    <span class="text-muted fw-bold me-2" style="font-size: 0.75rem;">${escapeHtml(sec.name)}:</span>
                                     <div class="btn-group btn-group-sm" role="group">
                                         ${pillsHtml}
                                     </div>
@@ -980,14 +1037,14 @@ document.addEventListener("DOMContentLoaded", async function() {
     if (cartContainer) {
         let currentUser = null;
         try { CustomerApi.getMe().then(u => currentUser = u); } catch(e) {}
-        
+
         const renderCart = async () => {
             if (!currentUser) {
                 try { currentUser = await CustomerApi.getMe(); } catch(e) {}
             }
             const cart = CustomerApi.getCart();
             cartContainer.innerHTML = '';
-            
+
             if (cart.length === 0) {
                 cartContainer.innerHTML = '<div class="text-center p-5 text-muted"><i class="bi bi-cart-x fs-1"></i><p class="mt-2">Your cart is empty</p></div>';
                 document.getElementById("cartSummary").style.display = 'none';
@@ -997,12 +1054,12 @@ document.addEventListener("DOMContentLoaded", async function() {
             cart.forEach(item => {
                 let extraHtml = "";
                 if (item.customizations) {
-                    extraHtml += `<div class="small text-muted fst-italic">Customizations: ${item.customizations}</div>`;
+                    extraHtml += `<div class="small text-muted fst-italic">Customizations: ${escapeHtml(item.customizations)}</div>`;
                 }
                 if (item.notes) {
-                    extraHtml += `<div class="small text-muted fst-italic">Notes: ${item.notes}</div>`;
+                    extraHtml += `<div class="small text-muted fst-italic">Notes: ${escapeHtml(item.notes)}</div>`;
                 }
-                
+
                 if (typeof item.stock === 'number') {
                     const combinedQty = cart.filter(i => Number(i.id) === Number(item.id)).reduce((sum, i) => sum + i.qty, 0);
                     const remainingStock = item.stock - combinedQty;
@@ -1011,45 +1068,103 @@ document.addEventListener("DOMContentLoaded", async function() {
                     }
                     // If remainingStock <= 0, do nothing. Display the item normally in cart.
                 }
-                
-                const dataId = item.cartItemId ? item.cartItemId : String(item.id);
-                
+
+                const rawDataId = item.cartItemId ? item.cartItemId : String(item.id);
+                const safeDataId = escapeAttr(rawDataId);
+                const safeItemName = escapeHtml(item.name);
+                const safePrice = Number(item.price || 0).toFixed(2);
+                const safeQty = Number(item.qty || 1);
+
                 cartContainer.innerHTML += `
                     <div class="cart-item flex-column align-items-stretch">
                         <div class="d-flex justify-content-between align-items-start mb-2">
                             <div>
-                                <div class="fw-bold text-dark">${item.name}</div>
-                                <div class="text-accent fw-bold">RM ${item.price.toFixed(2)}</div>
+                                <div class="fw-bold text-dark">${safeItemName}</div>
+                                <div class="text-accent fw-bold">RM ${safePrice}</div>
                                 ${extraHtml}
                             </div>
                             <div class="qty-controls shrink-0">
-                                <button class="qty-btn btn-minus" data-id="${dataId}">-</button>
-                                <span class="fw-bold px-2">${item.qty}</span>
-                                <button class="qty-btn btn-plus" data-id="${dataId}">+</button>
+                                <button class="qty-btn btn-minus" data-id="${safeDataId}">-</button>
+                                <span class="fw-bold px-2">${safeQty}</span>
+                                <button class="qty-btn btn-plus" data-id="${safeDataId}">+</button>
                             </div>
                         </div>
                     </div>
                 `;
             });
-            
+
+            // Pre-payment live stock validation
+            let hasStockViolation = false;
+            let stockViolationMessages = [];
+            const cartStockAlert = document.getElementById("cartStockAlert");
+            const btnProceedCheckout = document.getElementById("btnProceedCheckout");
+
+            try {
+                const liveMenuItems = await CustomerApi.checkStock(cart.map(i => Number(i.id)));
+                const itemTotals = {};
+                cart.forEach(i => {
+                    const id = Number(i.id);
+                    itemTotals[id] = (itemTotals[id] || 0) + Number(i.qty || 1);
+                });
+
+                if (Array.isArray(liveMenuItems) && liveMenuItems.length > 0) {
+                    for (const [idStr, requestedQty] of Object.entries(itemTotals)) {
+                        const itemId = Number(idStr);
+                        const liveItem = liveMenuItems.find(m => Number(m.id || m.menuItemId) === itemId);
+                        if (!liveItem || liveItem.isAvailable === false || (typeof liveItem.stock === 'number' && liveItem.stock <= 0)) {
+                            hasStockViolation = true;
+                            const name = liveItem ? liveItem.name : "An item in your cart";
+                            stockViolationMessages.push(`"${name}" is currently sold out.`);
+                        } else if (typeof liveItem.stock === 'number' && requestedQty > liveItem.stock) {
+                            hasStockViolation = true;
+                            stockViolationMessages.push(`"${liveItem.name}" exceeds stock. Only ${liveItem.stock} available (you requested ${requestedQty}).`);
+                        }
+                    }
+                }
+            } catch (err) {
+                console.warn("Could not check live stock", err);
+            }
+
+            if (cartStockAlert) {
+                if (hasStockViolation) {
+                    cartStockAlert.innerHTML = `<strong><i class="bi bi-exclamation-triangle-fill me-1"></i> Stock Unavailable:</strong><ul class="mb-0 ps-3 mt-1">${stockViolationMessages.map(m => `<li>${escapeHtml(m)}</li>`).join('')}</ul>`;
+                    cartStockAlert.classList.remove('d-none');
+                } else {
+                    cartStockAlert.classList.add('d-none');
+                    cartStockAlert.innerHTML = '';
+                }
+            }
+
+            if (btnProceedCheckout) {
+                if (hasStockViolation) {
+                    btnProceedCheckout.classList.add('disabled');
+                    btnProceedCheckout.style.pointerEvents = 'none';
+                    btnProceedCheckout.style.opacity = '0.5';
+                } else {
+                    btnProceedCheckout.classList.remove('disabled');
+                    btnProceedCheckout.style.pointerEvents = 'auto';
+                    btnProceedCheckout.style.opacity = '1';
+                }
+            }
+
             document.getElementById("cartSummary").style.display = 'block';
-            
+
             const subtotal = CustomerApi.getCartTotal();
             const elSubtotalRow = document.getElementById("cartSubtotalRow");
             const elSubtotal = document.getElementById("cartSubtotal");
             const elDiscountRow = document.getElementById("cartDiscountRow");
             const elDiscount = document.getElementById("cartDiscount");
             const elTotal = document.getElementById("cartTotal");
-            
+
             if (currentUser && currentUser.role === 'Customer') {
                 const discount = subtotal * 0.10;
                 const finalTotal = subtotal - discount;
-                
+
                 if(elSubtotalRow) { elSubtotalRow.classList.remove('d-none'); elSubtotalRow.style.setProperty('display', 'flex', 'important'); }
                 if(elSubtotal) elSubtotal.textContent = "RM " + subtotal.toFixed(2);
                 if(elDiscountRow) { elDiscountRow.classList.remove('d-none'); elDiscountRow.style.setProperty('display', 'flex', 'important'); }
                 if(elDiscount) elDiscount.textContent = "-RM " + discount.toFixed(2);
-                
+
                 if(elTotal) elTotal.textContent = "RM " + finalTotal.toFixed(2);
             } else {
                 if(elSubtotalRow) { elSubtotalRow.classList.add('d-none'); elSubtotalRow.style.display = 'none'; }
@@ -1057,7 +1172,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                 if(elTotal) elTotal.textContent = "RM " + subtotal.toFixed(2);
             }
         };
-        
+
         renderCart();
 
         cartContainer.addEventListener('click', (e) => {
@@ -1106,41 +1221,37 @@ document.addEventListener("DOMContentLoaded", async function() {
         const scannedTable = localStorage.getItem("scanned_table");
         if (scannedTable) {
             tableNoInput.value = scannedTable;
-            tableNoInput.readOnly = true;
-            tableNoInput.classList.add("bg-light"); // visually indicate it's locked
-            
-            // Add a small helper text to let them know it's locked
             const helper = tableNoInput.nextElementSibling;
-            if(helper) helper.textContent = "Table scanned securely via QR Code.";
+            if(helper) helper.textContent = `Table ${scannedTable} detected from QR scan.`;
         }
 
         let currentUser = null;
         try { currentUser = await CustomerApi.getMe(); } catch(e) {}
-        
+
         const subtotal = CustomerApi.getCartTotal();
         const elSubtotalRow = document.getElementById("checkoutSubtotalRow");
         const elSubtotal = document.getElementById("checkoutSubtotal");
         const elDiscountRow = document.getElementById("checkoutDiscountRow");
         const elDiscount = document.getElementById("checkoutDiscount");
         const elTotal = document.getElementById("checkoutTotal");
-        
+
         if (currentUser && currentUser.role === 'Customer') {
             const discount = subtotal * 0.10;
             const finalTotal = subtotal - discount;
-            
+
             if(elSubtotalRow) { elSubtotalRow.classList.remove('d-none'); elSubtotalRow.style.setProperty('display', 'flex', 'important'); }
             if(elSubtotal) elSubtotal.textContent = "RM " + subtotal.toFixed(2);
             if(elDiscountRow) { elDiscountRow.classList.remove('d-none'); elDiscountRow.style.setProperty('display', 'flex', 'important'); }
             if(elDiscount) elDiscount.textContent = "-RM " + discount.toFixed(2);
-            
+
             if(elTotal) elTotal.textContent = "RM " + finalTotal.toFixed(2);
         } else {
             if(elTotal) elTotal.textContent = "RM " + subtotal.toFixed(2);
         }
-        
+
         checkoutForm.addEventListener("submit", async (e) => {
             e.preventDefault();
-            
+
             const cartItems = CustomerApi.getCart();
             if (!cartItems || cartItems.length === 0) {
                 alert("Your cart is empty! Please add items before checking out.");
@@ -1153,10 +1264,10 @@ document.addEventListener("DOMContentLoaded", async function() {
             btn.disabled = true;
             btn.textContent = "Processing...";
             if (errBox) errBox.classList.add("d-none");
-            
+
             const tableNo = document.getElementById("tableNo").value;
             const method = document.getElementById("paymentMethod").value;
-            
+
             try {
                 const result = await CustomerApi.placeOrder(tableNo, method);
                 if (result.paymentUrl) {
@@ -1185,9 +1296,9 @@ document.addEventListener("DOMContentLoaded", async function() {
         let lastTrackerJson = "";
         let trackingCurrentUser = null;
         try { trackingCurrentUser = await CustomerApi.getMe(); } catch(e) {}
-        
+
         const updateTracker = async () => {
-            
+
             if (!trackingCurrentUser) {
                 try { trackingCurrentUser = await CustomerApi.getMe(); } catch(e) {}
             }
@@ -1213,7 +1324,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                 lastTrackerJson = "";
                 return;
             }
-            
+
             // Sort orders descending by createdAt
             orders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
@@ -1240,7 +1351,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                 let pct = 10;
                 let msg = "Order placed, waiting for vendor.";
                 let overallColor = "bg-primary";
-                
+
                 if (order.vendorOrders && order.vendorOrders.length > 1) {
                     const hasPending = order.vendorOrders.some(vo => vo.status === "Pending");
                     const hasReadyOrCompleted = order.vendorOrders.some(vo => vo.status === "Ready" || vo.status === "Completed");
@@ -1248,47 +1359,50 @@ document.addEventListener("DOMContentLoaded", async function() {
                         msg = "Waiting for remaining vendors.";
                     }
                 }
-                
-                if (computedStatus === "Preparing") { 
-                    pct = 50; 
+
+                if (computedStatus === "Preparing") {
+                    pct = 50;
                     msg = "Vendor is preparing your food.";
                     overallColor = "bg-warning text-dark";
-                } else if (computedStatus === "Ready") { 
-                    pct = 100; 
-                    msg = "Food is ready for pickup!"; 
+                } else if (computedStatus === "Ready") {
+                    pct = 100;
+                    msg = "Food is ready for pickup!";
                     overallColor = "bg-success";
                 } else if (computedStatus === "Completed") {
                     pct = 100;
                     msg = "Completed / Handed Over";
                     overallColor = "bg-secondary";
                 }
-                
+
                 let dateStr = new Date(order.createdAt).toLocaleString();
 
-                let vendorsHtml = order.vendorOrders.map(vo => {
-                    let itemsHtml = vo.items.map(item => {
+                let vendorsHtml = (order.vendorOrders || []).map(vo => {
+                    let itemsHtml = (vo.items || []).map(item => {
                         let extraHtml = '';
                         if (item.customizations) {
-                            extraHtml += `<div class="text-muted fst-italic" style="font-size: 0.75rem;">Customizations: ${item.customizations}</div>`;
+                            extraHtml += `<div class="text-muted fst-italic" style="font-size: 0.75rem;">Customizations: ${escapeHtml(item.customizations)}</div>`;
                         }
                         if (item.notes) {
-                            extraHtml += `<div class="text-muted fst-italic" style="font-size: 0.75rem;">Notes: ${item.notes}</div>`;
+                            extraHtml += `<div class="text-muted fst-italic" style="font-size: 0.75rem;">Notes: ${escapeHtml(item.notes)}</div>`;
                         }
+                        const itemQty = Number(item.qty || 1);
+                        const itemSubtotal = Number(item.subtotal || 0).toFixed(2);
+                        const itemPrice = Number(item.price || 0).toFixed(2);
                         return `
                         <div class="mb-2">
                             <div class="d-flex justify-content-between small">
-                                <span>${item.qty}x ${item.name}</span>
-                                <span>RM ${item.subtotal.toFixed(2)}</span>
+                                <span>${itemQty}x ${escapeHtml(item.name)}</span>
+                                <span>RM ${itemSubtotal}</span>
                             </div>
-                            <div class="text-muted" style="font-size: 0.75rem;">(RM ${item.price.toFixed(2)} each)</div>
+                            <div class="text-muted" style="font-size: 0.75rem;">(RM ${itemPrice} each)</div>
                             ${extraHtml}
                         </div>
                     `}).join('');
-                    
+
                     let vStatusBadge = 'bg-primary';
                     let vPct = 10;
                     let vColor = 'bg-primary';
-                    
+
                     if (vo.status === 'Preparing') {
                         vStatusBadge = 'bg-warning text-dark';
                         vPct = 50;
@@ -1308,8 +1422,8 @@ document.addEventListener("DOMContentLoaded", async function() {
                     return `
                         <div class="border rounded p-3 mb-3 bg-light">
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h6 class="mb-0 fw-bold">${vo.vendorName}</h6>
-                                <span class="badge ${vStatusBadge}">${vo.status}</span>
+                                <h6 class="mb-0 fw-bold">${escapeHtml(vo.vendorName)}</h6>
+                                <span class="badge ${vStatusBadge}">${escapeHtml(vo.status)}</span>
                             </div>
                             <div class="progress mb-3" style="height: 5px;">
                                 <div class="progress-bar ${vColor} ${vPct<100?'progress-bar-animated progress-bar-striped':''}" role="progressbar" style="width: ${vPct}%"></div>
@@ -1325,11 +1439,11 @@ document.addEventListener("DOMContentLoaded", async function() {
                     if (order.vendorOrders) {
                         order.vendorOrders.forEach(vo => {
                             if (vo.items) vo.items.forEach(item => {
-                                rawSubtotal += (item.price * item.qty);
+                                rawSubtotal += (Number(item.price || 0) * Number(item.qty || 1));
                             });
                         });
                     }
-                    const discount = rawSubtotal - order.total;
+                    const discount = rawSubtotal - Number(order.total || 0);
                     totalHtml = `
                         <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
                             <span class="text-muted">Subtotal</span>
@@ -1341,28 +1455,32 @@ document.addEventListener("DOMContentLoaded", async function() {
                         </div>
                         <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
                             <span class="fw-bold">Total Amount</span>
-                            <span class="fs-4 fw-bold text-accent">RM ${order.total.toFixed(2)}</span>
+                            <span class="fs-4 fw-bold text-accent">RM ${Number(order.total || 0).toFixed(2)}</span>
                         </div>
                     `;
                 } else {
                     totalHtml = `
                         <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
                             <span class="fw-bold">Total Amount</span>
-                            <span class="fs-4 fw-bold text-accent">RM ${order.total.toFixed(2)}</span>
+                            <span class="fs-4 fw-bold text-accent">RM ${Number(order.total || 0).toFixed(2)}</span>
                         </div>
                     `;
                 }
 
                 const orderCard = document.createElement('div');
                 orderCard.className = 'order-tracker-card mb-5 border-bottom pb-4';
+                const safeOrderId = escapeHtml(order.id);
+                const safeAttrOrderId = escapeAttr(order.id);
+                const safeTableNumber = escapeHtml(order.table);
+
                 orderCard.innerHTML = `
                     <div class="text-center mb-4">
-                        <h1 class="display-4 fw-bold text-dark">#${order.id}</h1>
-                        <p class="text-muted mb-1">Table ${order.table}</p>
-                        <p class="text-muted small">${dateStr}</p>
-                        <h4 class="mt-3 text-accent">${msg}</h4>
+                        <h1 class="display-4 fw-bold text-dark">#${safeOrderId}</h1>
+                        <p class="text-muted mb-1">Table ${safeTableNumber}</p>
+                        <p class="text-muted small">${escapeHtml(dateStr)}</p>
+                        <h4 class="mt-3 text-accent">${escapeHtml(msg)}</h4>
                     </div>
-                    
+
                     <div class="progress mb-4" style="height: 8px;">
                         <div class="progress-bar ${overallColor} ${pct<100?'progress-bar-animated progress-bar-striped':''}" role="progressbar" style="width: ${pct}%"></div>
                     </div>
@@ -1371,31 +1489,34 @@ document.addEventListener("DOMContentLoaded", async function() {
                         <div class="card-body p-4">
                             <h5 class="fw-bold mb-4 border-bottom pb-2">Order Status by Vendor</h5>
                             ${vendorsHtml}
-                            
+
                             ${totalHtml}
                         </div>
                     </div>
 
+                    ${(computedStatus === "Completed" || computedStatus === "Done" || (order.status && (order.status === "Completed" || order.status === "Done"))) ? `
                     <div class="text-center mt-4">
-                        <button class="btn btn-outline-secondary w-100 py-3 rounded-3 btnDismissOrder" data-id="${order.id}">
-                            Dismiss Order #${order.id}
+                        <button class="btn btn-outline-secondary w-100 py-3 rounded-3 btnDismissOrder" data-id="${safeAttrOrderId}">
+                            Dismiss Order #${safeOrderId}
                         </button>
-                    </div>
+                    </div>` : ''}
                 `;
                 trackingInfo.appendChild(orderCard);
             });
 
             document.querySelectorAll('.btnDismissOrder').forEach(btn => {
                 btn.addEventListener('click', (e) => {
-                    const idToRemove = parseInt(e.target.getAttribute('data-id'));
+                    const btnEl = e.currentTarget || e.target.closest('.btnDismissOrder');
+                    const idToRemove = parseInt(btnEl.getAttribute('data-id'));
+                    if (!idToRemove) return;
                     let active = CustomerApi.getActiveOrders();
                     active = active.filter(id => id !== idToRemove);
                     localStorage.setItem("mock_customer_order_ids", JSON.stringify(active));
-                    
+
                     if(localStorage.getItem("mock_active_order_id") == idToRemove) {
                         localStorage.removeItem("mock_active_order_id");
                     }
-                    
+
                     lastTrackerJson = ""; // Force refresh
                     updateTracker();
                 });
@@ -1403,10 +1524,25 @@ document.addEventListener("DOMContentLoaded", async function() {
         };
 
         updateTracker();
-        
+
         // Poll for updates (real backend polling)
         if(document.getElementById("liveTrackingActive")) {
             setInterval(updateTracker, 2000);
         }
     }
 });
+
+    // Password visibility toggle helper
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.btnTogglePassword');
+        if (!btn) return;
+        const targetSel = btn.getAttribute('data-target');
+        const input = targetSel ? document.querySelector(targetSel) : null;
+        if (!input) return;
+        const isPassword = input.type === 'password';
+        input.type = isPassword ? 'text' : 'password';
+        const icon = btn.querySelector('i');
+        if (icon) {
+            icon.className = isPassword ? 'bi bi-eye-slash' : 'bi bi-eye';
+        }
+    });

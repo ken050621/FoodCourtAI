@@ -37,15 +37,26 @@ namespace FoodCourt.WebAPI.Controllers
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
                 return BadRequest(new { message = "Username and password are required." });
 
-            var existing = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username.ToLower() == request.Username.ToLower());
+            var trimmedUsername = request.Username.Trim();
+            if (trimmedUsername.Length < 3 || trimmedUsername.Length > 50)
+                return BadRequest(new { message = "Username must be between 3 and 50 characters." });
+
+            if (!System.Text.RegularExpressions.Regex.IsMatch(trimmedUsername, @"^[a-zA-Z0-9_\-.]+$"))
+                return BadRequest(new { message = "Username can only contain alphanumeric characters, underscores, hyphens, and periods." });
+
+            if (request.Password.Length < 6 || request.Password.Length > 100)
+                return BadRequest(new { message = "Password must be between 6 and 100 characters." });
+
+            var existing = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username.ToLower() == trimmedUsername.ToLower());
             if (existing != null)
                 return BadRequest(new { message = "Username already exists." });
 
             var newAdmin = new SystemUser
             {
-                Username = request.Username,
+                Username = trimmedUsername,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
-                Role = "Admin"
+                Role = "Admin",
+                CreatedAt = DateTime.UtcNow
             };
 
             _context.SystemUsers.Add(newAdmin);
@@ -66,7 +77,12 @@ namespace FoodCourt.WebAPI.Controllers
                 return BadRequest(new { message = "Username cannot be empty." });
 
             var trimmedUsername = request.Username.Trim();
-            
+            if (trimmedUsername.Length < 3 || trimmedUsername.Length > 50)
+                return BadRequest(new { message = "Username must be between 3 and 50 characters." });
+
+            if (!System.Text.RegularExpressions.Regex.IsMatch(trimmedUsername, @"^[a-zA-Z0-9_\-.]+$"))
+                return BadRequest(new { message = "Username can only contain alphanumeric characters, underscores, hyphens, and periods." });
+
             // Case-insensitive uniqueness check, excluding self
             var existing = await _context.SystemUsers.FirstOrDefaultAsync(u => 
                 u.Username.ToLower() == trimmedUsername.ToLower() && u.UserId != id);
@@ -78,6 +94,8 @@ namespace FoodCourt.WebAPI.Controllers
 
             if (!string.IsNullOrWhiteSpace(request.Password))
             {
+                if (request.Password.Length < 6 || request.Password.Length > 100)
+                    return BadRequest(new { message = "Password must be between 6 and 100 characters." });
                 admin.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
             }
 
@@ -114,13 +132,23 @@ namespace FoodCourt.WebAPI.Controllers
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
                 return BadRequest(new { message = "Username and password are required." });
 
-            var existing = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username.ToLower() == request.Username.ToLower());
+            var trimmedUsername = request.Username.Trim();
+            if (trimmedUsername.Length < 3 || trimmedUsername.Length > 50)
+                return BadRequest(new { message = "Username must be between 3 and 50 characters." });
+
+            if (!System.Text.RegularExpressions.Regex.IsMatch(trimmedUsername, @"^[a-zA-Z0-9_\-.@]+$"))
+                return BadRequest(new { message = "Username can only contain alphanumeric characters, underscores, hyphens, periods, and @." });
+
+            if (request.Password.Length < 6 || request.Password.Length > 100)
+                return BadRequest(new { message = "Password must be between 6 and 100 characters." });
+
+            var existing = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username.ToLower() == trimmedUsername.ToLower());
             if (existing != null)
                 return BadRequest(new { message = "Username already exists." });
 
             var newCustomer = new SystemUser
             {
-                Username = request.Username,
+                Username = trimmedUsername,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
                 Role = "Customer",
                 CreatedAt = DateTime.UtcNow

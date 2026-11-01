@@ -209,17 +209,29 @@
             document.getElementById("btnExecuteDeleteVendor").addEventListener("click", executeDeleteVendor);
         });
 
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         let vendorModalInstance = null;
         let confirmAddInstance = null;
         let confirmDeleteInstance = null;
         let vendorIdToDelete = null;
+        let currentVendors = [];
 
         async function loadVendors(isBackground = false) {
             try {
                 const vendors = await AdminApi.getVendors();
+                currentVendors = Array.isArray(vendors) ? vendors : [];
                 const tbody = document.getElementById("vendorListTbody");
                 
-                if (vendors.length === 0) {
+                if (currentVendors.length === 0) {
                     if (!isBackground || tbody.innerHTML === '') {
                         tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No vendors found.</td></tr>';
                     }
@@ -227,22 +239,22 @@
                 }
                 
                 let html = '';
-                vendors.forEach(v => {
+                currentVendors.forEach(v => {
                     const statusBadge = v.isActive 
                         ? '<span class="badge bg-success bg-opacity-10 text-success">Active</span>' 
                         : '<span class="badge bg-danger bg-opacity-10 text-danger">Disabled</span>';
                         
                     html += `
                         <tr class="vendor-row">
-                        <td>#${v.id}</td>
-                        <td class="fw-bold">${v.name}</td>
-                        <td><code>${v.username}</code></td>
+                        <td>#${Number(v.id)}</td>
+                        <td class="fw-bold">${escapeHtml(v.name)}</td>
+                        <td><code>${escapeHtml(v.username)}</code></td>
                         <td>${statusBadge}</td>
                         <td class="text-end">
-                            <button class="btn btn-sm btn-outline-primary me-2" onclick='openEditVendorModal(${JSON.stringify(v).replace(/'/g, "&apos;")})'>
+                            <button class="btn btn-sm btn-outline-primary me-2" onclick="openEditVendorModalById(${Number(v.id)})" title="Edit Vendor">
                                 <i class="bi bi-pencil"></i>
                             </button>
-                            <button class="btn btn-sm btn-outline-danger" onclick="promptDeleteVendor(${v.id})">
+                            <button class="btn btn-sm btn-outline-danger" onclick="promptDeleteVendor(${Number(v.id)})" title="Delete Vendor">
                                 <i class="bi bi-trash"></i>
                             </button>
                         </td>
@@ -282,6 +294,13 @@
             document.getElementById("passwordHelp").textContent = "Minimum 6 characters. Must contain letters and numbers.";
             
             document.getElementById("vendorIsActive").checked = true;
+        }
+
+        function openEditVendorModalById(id) {
+            const v = currentVendors.find(x => Number(x.id) === Number(id));
+            if (v) {
+                openEditVendorModal(v);
+            }
         }
 
         function openEditVendorModal(v) {
@@ -405,7 +424,7 @@
         }
 
         function promptDeleteVendor(id) {
-            vendorIdToDelete = id;
+            vendorIdToDelete = Number(id);
             hideAlerts();
             if (!confirmDeleteInstance) confirmDeleteInstance = new bootstrap.Modal(document.getElementById('confirmDeleteVendorModal'));
             confirmDeleteInstance.show();

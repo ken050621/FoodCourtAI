@@ -28,6 +28,14 @@ namespace FoodCourt.WebAPI.Controllers
                 return publicUrl.Trim().TrimEnd('/');
             }
 
+            if (Request.Headers.TryGetValue("X-Forwarded-Host", out var forwardedHost) && !string.IsNullOrWhiteSpace(forwardedHost))
+            {
+                var scheme = Request.Headers.TryGetValue("X-Forwarded-Proto", out var forwardedProto) && !string.IsNullOrWhiteSpace(forwardedProto)
+                    ? forwardedProto.ToString()
+                    : Request.Scheme;
+                return $"{scheme}://{forwardedHost}".TrimEnd('/');
+            }
+
             return $"{Request.Scheme}://{Request.Host}".TrimEnd('/');
         }
 

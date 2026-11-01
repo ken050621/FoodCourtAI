@@ -16,7 +16,7 @@
             <div class="sidebar-header d-flex align-items-center">
                 <a href="/admin/dashboard.html" class="text-decoration-none text-dark d-flex align-items-center"><i class="bi bi-shield-lock-fill text-accent me-2"></i> FC Admin</a>
             </div>
-            
+
             <div class="sidebar-nav">
                 <a href="/admin/dashboard.html" class="nav-link">
                     <i class="bi bi-speedometer2"></i> Dashboard
@@ -111,12 +111,12 @@
                 <form id="tableForm">
                     <div class="modal-body p-4">
                         <input type="hidden" id="tableId">
-                        
+
                         <div class="mb-3">
                             <label class="form-label fw-bold text-secondary">Table Number / Label</label>
                             <input type="text" class="form-control bg-light" id="tableNumber" required placeholder="e.g. 10 or Window-1">
                         </div>
-                        
+
                         <div class="mb-3" id="tableStatusGroup" style="display:none;">
                             <label class="form-label fw-bold text-secondary">Status</label>
                             <select class="form-select bg-light" id="tableStatus">
@@ -124,7 +124,7 @@
                                 <option value="false">Inactive</option>
                             </select>
                         </div>
-                        
+
                         <div id="tableError" class="alert alert-danger d-none small"></div>
                     </div>
                     <div class="modal-footer border-0 bg-light">
@@ -135,7 +135,7 @@
             </div>
         </div>
     </div>
-    
+
     <!-- QR View Modal -->
     <div class="modal fade" id="qrViewModal" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered modal-sm">
@@ -188,6 +188,16 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/js/admin-ui.js?v=7"></script>
     <script>
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         let tableModalInstance = null;
         let qrViewModalInstance = null;
         let confirmDeleteInstance = null;
@@ -196,14 +206,14 @@
         async function initTablesPage() {
             const user = await AdminApi.checkAuth();
             if (!user) return;
-            
+
             tableModalInstance = new bootstrap.Modal(document.getElementById('tableModal'));
             qrViewModalInstance = new bootstrap.Modal(document.getElementById('qrViewModal'));
-            
+
             await loadTableConfig();
             await loadTables(false);
             setInterval(() => loadTables(true), 10000);
-            
+
             document.getElementById("tableForm").addEventListener("submit", executeSaveTable);
             document.getElementById("btnExecuteDelete").addEventListener("click", confirmAndExecuteDelete);
         }
@@ -218,39 +228,42 @@
             try {
                 const tables = await AdminApi.getTables();
                 const tbody = document.getElementById("tablesTbody");
-                
+
                 if (tables.length === 0) {
                     if (!isBackground || tbody.innerHTML === '') {
                         tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No tables found.</td></tr>';
                     }
                     return;
                 }
-                
+
+                window.tablesCache = new Map(tables.map(t => [t.id, t]));
+
                 let html = '';
                 tables.forEach(t => {
                     const isActive = t.isActive !== false;
                     const statusBadge = isActive
-                        ? '<span class="badge bg-success bg-opacity-10 text-success">Active</span>' 
+                        ? '<span class="badge bg-success bg-opacity-10 text-success">Active</span>'
                         : '<span class="badge bg-secondary bg-opacity-10 text-secondary">Inactive</span>';
-                        
+                    const safeNum = escapeHtml(t.tableNumber);
+
                     html += `
                         <tr>
                         <td class="fw-bold text-secondary">#${t.id}</td>
-                        <td class="fw-bold">${t.tableNumber}</td>
+                        <td class="fw-bold text-truncate" style="max-width: 250px;" title="${safeNum}">${safeNum}</td>
                         <td>${statusBadge}</td>
                         <td>
-                            ${t.qrCodeImage 
-                                ? `<button class="btn btn-sm btn-outline-secondary" onclick="viewQr('${t.qrCodeImage}', '${t.tableNumber}', ${isActive})"><i class="bi bi-qr-code"></i> View</button>` 
+                            ${t.qrCodeImage
+                                ? `<button class="btn btn-sm btn-outline-secondary" onclick="viewQr(${t.id})"><i class="bi bi-qr-code"></i> View</button>`
                                 : '<span class="text-muted small">None</span>'}
                         </td>
                         <td class="text-end">
-                            <button class="btn btn-sm btn-light me-1" onclick="openEditTableModal(${t.id}, '${t.tableNumber}', ${isActive})"><i class="bi bi-pencil"></i></button>
-                            <button class="btn btn-sm btn-light text-danger" onclick="executeDeleteTable(${t.id}, '${t.tableNumber}')"><i class="bi bi-trash"></i></button>
+                            <button class="btn btn-sm btn-light me-1" onclick="openEditTableModal(${t.id})" title="Edit"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-sm btn-light text-danger" onclick="executeDeleteTable(${t.id})" title="Delete"><i class="bi bi-trash"></i></button>
                         </td>
                         </tr>
                     `;
                 });
-                
+
                 if (isBackground) {
                     if (tbody.innerHTML !== html) {
                         tbody.innerHTML = html;
@@ -258,7 +271,7 @@
                 } else {
                     tbody.innerHTML = html;
                 }
-                
+
                 // Re-bind sort functionality for dynamically inserted rows
                 if (window.makeTableSortable) {
                     const tableEl = document.getElementById("tablesTable");
@@ -288,11 +301,13 @@
             tableModalInstance.show();
         };
 
-        window.openEditTableModal = function(id, number, isActive) {
+        window.openEditTableModal = function(id) {
+            const t = window.tablesCache ? window.tablesCache.get(id) : null;
+            if (!t) return;
             document.getElementById("tableModalTitle").innerHTML = '<i class="bi bi-pencil text-accent me-2"></i>Edit Table';
-            document.getElementById("tableId").value = id;
-            document.getElementById("tableNumber").value = number;
-            document.getElementById("tableStatus").value = isActive.toString();
+            document.getElementById("tableId").value = t.id;
+            document.getElementById("tableNumber").value = t.tableNumber;
+            document.getElementById("tableStatus").value = (t.isActive !== false).toString();
             document.getElementById("tableStatusGroup").style.display = 'block';
             document.getElementById("tableError").classList.add("d-none");
             tableModalInstance.show();
@@ -302,7 +317,7 @@
             e.preventDefault();
             const btn = document.getElementById("btnSaveTable");
             const errDiv = document.getElementById("tableError");
-            
+
             btn.disabled = true;
             btn.textContent = 'Saving...';
             errDiv.classList.add("d-none");
@@ -329,10 +344,12 @@
             }
         }
 
-        window.executeDeleteTable = function(id, tableNumber) {
+        window.executeDeleteTable = function(id) {
             tableIdToDelete = id;
+            const t = window.tablesCache ? window.tablesCache.get(id) : null;
+            const label = t ? t.tableNumber : id;
             document.getElementById("confirmDeleteError").classList.add("d-none");
-            document.getElementById("confirmDeleteMsg").textContent = `Are you sure you want to delete Table \${tableNumber}?`;
+            document.getElementById("confirmDeleteMsg").textContent = `Are you sure you want to delete Table ${label}?`;
             if (!confirmDeleteInstance) confirmDeleteInstance = new bootstrap.Modal(document.getElementById('confirmDeleteModal'));
             confirmDeleteInstance.show();
         };
@@ -342,7 +359,7 @@
             const btn = document.getElementById("btnExecuteDelete");
             btn.disabled = true;
             btn.textContent = "Deleting...";
-            
+
             try {
                 await AdminApi.deleteTable(tableIdToDelete);
                 if (confirmDeleteInstance) confirmDeleteInstance.hide();
@@ -440,19 +457,29 @@
             }
         };
 
-        window.viewQr = function(imgSrc, tableNumber, isActive) {
-            currentModalTableNumber = tableNumber;
-            document.getElementById('qrViewTitle').innerHTML = `Table ${tableNumber} ${isActive ? '<span class="badge bg-success bg-opacity-10 text-success ms-2">Active</span>' : '<span class="badge bg-danger bg-opacity-10 text-danger ms-2">INACTIVE</span>'}`;
-            
+        window.viewQr = function(id) {
+            const t = window.tablesCache ? window.tablesCache.get(id) : null;
+            if (!t) return;
+            currentModalTableNumber = t.tableNumber;
+            const isActive = t.isActive !== false;
+
+            const qrTitle = document.getElementById('qrViewTitle');
+            qrTitle.textContent = `Table ${t.tableNumber} `;
+            const statusSpan = document.createElement('span');
+            statusSpan.className = isActive ? 'badge bg-success bg-opacity-10 text-success ms-2' : 'badge bg-danger bg-opacity-10 text-danger ms-2';
+            statusSpan.textContent = isActive ? 'Active' : 'INACTIVE';
+            qrTitle.appendChild(statusSpan);
+
             if (isActive) {
                 document.getElementById('qrInactiveWarning').classList.add('d-none');
             } else {
                 document.getElementById('qrInactiveWarning').classList.remove('d-none');
             }
 
+            const imgSrc = t.qrCodeImage || '';
             document.getElementById('qrViewImage').src = imgSrc;
             document.getElementById('btnDownloadQr').href = imgSrc;
-            document.getElementById('qrViewUrlDisplay').textContent = `${currentPublicBaseUrl}/customer/home.html?table=${encodeURIComponent(tableNumber)}`;
+            document.getElementById('qrViewUrlDisplay').textContent = `${currentPublicBaseUrl}/customer/home.html?table=${encodeURIComponent(t.tableNumber)}`;
             qrViewModalInstance.show();
         };
     </script>

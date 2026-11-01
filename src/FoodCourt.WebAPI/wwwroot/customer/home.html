@@ -266,6 +266,7 @@
                             <div class="input-group input-group-lg shadow-sm rounded-3 overflow-hidden">
                                 <span class="input-group-text bg-light border-0"><i class="bi bi-lock text-muted"></i></span>
                                 <input type="password" class="form-control border-0 bg-light" id="authPassword" placeholder="Enter your password" required>
+                                <button type="button" class="btn bg-light border-0 text-muted btnTogglePassword" data-target="#authPassword" tabindex="-1"><i class="bi bi-eye"></i></button>
                             </div>
                             <div class="form-text text-muted small mt-2 d-none" id="authPasswordHelp"><i class="bi bi-info-circle me-1"></i>Minimum 6 characters.</div>
                         </div>
@@ -274,6 +275,7 @@
                             <div class="input-group input-group-lg shadow-sm rounded-3 overflow-hidden">
                                 <span class="input-group-text bg-light border-0"><i class="bi bi-shield-lock text-muted"></i></span>
                                 <input type="password" class="form-control border-0 bg-light" id="authConfirmPassword" placeholder="Confirm your password">
+                                <button type="button" class="btn bg-light border-0 text-muted btnTogglePassword" data-target="#authConfirmPassword" tabindex="-1"><i class="bi bi-eye"></i></button>
                             </div>
                             <div class="form-text text-danger mt-1 d-none fw-bold" id="authPasswordMismatch"><i class="bi bi-exclamation-triangle me-1"></i>Passwords do not match.</div>
                         </div>

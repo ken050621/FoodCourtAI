@@ -133,6 +133,16 @@
             });
         });
 
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         let currentChart = null;
 
         async function generateReport() {
@@ -199,9 +209,9 @@
                         labels.push(row.itemName);
                         revenueData.push(row.revenue);
                         tbody.innerHTML += `<tr>
-                            <td>${row.itemName}</td>
-                            <td>${row.quantitySold}</td>
-                            <td class="text-end">RM ${row.revenue.toFixed(2)}</td>
+                            <td>${escapeHtml(row.itemName)}</td>
+                            <td>${Number(row.quantitySold || 0)}</td>
+                            <td class="text-end">RM ${Number(row.revenue || 0).toFixed(2)}</td>
                         </tr>`;
                     });
                 }

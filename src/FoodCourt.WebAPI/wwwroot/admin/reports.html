@@ -234,6 +234,16 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="/js/admin-ui.js?v=6"></script>
     <script>
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         document.addEventListener('DOMContentLoaded', async () => {
             const user = await AdminApi.checkAuth();
             if (!user) return;
@@ -309,9 +319,9 @@
                         labels.push(formattedDate);
                         revenueData.push(row.revenue);
                         tbody.innerHTML += `<tr>
-                            <td>${formattedDate}</td>
-                            <td>${row.totalOrders}</td>
-                            <td class="text-end">RM ${row.revenue.toFixed(2)}</td>
+                            <td>${escapeHtml(formattedDate)}</td>
+                            <td>${Number(row.totalOrders || 0)}</td>
+                            <td class="text-end">RM ${Number(row.revenue || 0).toFixed(2)}</td>
                         </tr>`;
                     });
                 } else if (type === 'monthly') {
@@ -326,9 +336,9 @@
                         labels.push(formattedMonth);
                         revenueData.push(row.revenue);
                         tbody.innerHTML += `<tr>
-                            <td>${formattedMonth}</td>
-                            <td>${row.totalOrders}</td>
-                            <td class="text-end">RM ${row.revenue.toFixed(2)}</td>
+                            <td>${escapeHtml(formattedMonth)}</td>
+                            <td>${Number(row.totalOrders || 0)}</td>
+                            <td class="text-end">RM ${Number(row.revenue || 0).toFixed(2)}</td>
                         </tr>`;
                     });
                 }
@@ -433,41 +443,52 @@
                 }
 
                 tbody.innerHTML = rules.map(r => {
-                    const liftBadgeClass = r.liftMultiplier >= 2.0 ? 'bg-success' : (r.liftMultiplier > 1.0 ? 'bg-primary' : 'bg-secondary');
-                    const isFandB = r.antecedentCategory.toLowerCase().includes('drink') || r.consequentCategory.toLowerCase().includes('drink') ||
-                                    r.antecedentCategory.toLowerCase().includes('beverage') || r.consequentCategory.toLowerCase().includes('beverage');
+                    const liftMultiplier = Number(r.liftMultiplier) || 0;
+                    const liftBadgeClass = liftMultiplier >= 2.0 ? 'bg-success' : (liftMultiplier > 1.0 ? 'bg-primary' : 'bg-secondary');
+                    const antCat = String(r.antecedentCategory || '').toLowerCase();
+                    const conCat = String(r.consequentCategory || '').toLowerCase();
+                    const isFandB = antCat.includes('drink') || conCat.includes('drink') ||
+                                    antCat.includes('beverage') || conCat.includes('beverage');
                     const typeBadge = isFandB
                         ? '<span class="badge bg-info-subtle text-info border border-info-subtle"><i class="bi bi-cup-straw me-1"></i>Food + Drink</span>'
                         : '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle"><i class="bi bi-egg-fried me-1"></i>Food Pairing</span>';
 
+                    const safeAntecedent = escapeHtml(r.antecedentName);
+                    const safeConsequent = escapeHtml(r.consequentName);
+                    const safeInterpretation = escapeHtml(r.interpretation);
+                    const safeComboSuggestion = escapeHtml(r.comboSuggestion);
+                    const supportPct = (Number(r.supportPercent) || 0).toFixed(1);
+                    const confPct = (Number(r.confidencePercent) || 0).toFixed(1);
+                    const liftStr = liftMultiplier.toFixed(2);
+
                     return `<tr>
                         <td>
-                            <div class="fw-bold text-dark">${r.antecedentName}</div>
-                            <div class="small text-muted"><i class="bi bi-arrow-right-short text-primary fs-6 align-middle"></i> Recommends: <span class="fw-semibold text-primary">${r.consequentName}</span></div>
+                            <div class="fw-bold text-dark">${safeAntecedent}</div>
+                            <div class="small text-muted"><i class="bi bi-arrow-right-short text-primary fs-6 align-middle"></i> Recommends: <span class="fw-semibold text-primary">${safeConsequent}</span></div>
                         </td>
                         <td>
                             ${typeBadge}
                             ${r.isCrossVendor ? '<div class="small text-warning mt-1"><i class="bi bi-shop me-1"></i>Cross-Vendor</div>' : ''}
                         </td>
                         <td class="text-center">
-                            <span class="fw-semibold">${r.supportPercent.toFixed(1)}%</span>
+                            <span class="fw-semibold">${supportPct}%</span>
                         </td>
                         <td class="text-center">
-                            <span class="fw-semibold text-success">${r.confidencePercent.toFixed(1)}%</span>
+                            <span class="fw-semibold text-success">${confPct}%</span>
                         </td>
                         <td class="text-center">
-                            <span class="badge ${liftBadgeClass} px-2 py-1">${r.liftMultiplier.toFixed(2)}x</span>
+                            <span class="badge ${liftBadgeClass} px-2 py-1">${liftStr}x</span>
                         </td>
                         <td>
-                            <div class="small text-dark mb-1"><i class="bi bi-lightbulb text-warning me-1"></i> ${r.interpretation}</div>
-                            <div class="small text-muted fst-italic"><i class="bi bi-tag-fill text-secondary me-1"></i> <strong>Combo Suggestion:</strong> ${r.comboSuggestion}</div>
+                            <div class="small text-dark mb-1"><i class="bi bi-lightbulb text-warning me-1"></i> ${safeInterpretation}</div>
+                            <div class="small text-muted fst-italic"><i class="bi bi-tag-fill text-secondary me-1"></i> <strong>Combo Suggestion:</strong> ${safeComboSuggestion}</div>
                         </td>
                     </tr>`;
                 }).join('');
 
             } catch (err) {
                 console.error("Failed to load AI association analytics", err);
-                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger"><i class="bi bi-exclamation-triangle me-1"></i> Unable to load association analytics: ${err.message || 'Error'}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-danger"><i class="bi bi-exclamation-triangle me-1"></i> Unable to load association analytics: ${escapeHtml(err.message || 'Error')}</td></tr>`;
             }
         }
 

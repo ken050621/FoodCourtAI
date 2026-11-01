@@ -1,6 +1,17 @@
 // admin-ui.js
 // Client-side logic for the System Administration Module
 
+// HTML Escaping Helper to prevent XSS
+function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 
 // --- Generic Table Sorting Module ---
 window.makeTableSortable = function(table) {
@@ -8,30 +19,30 @@ window.makeTableSortable = function(table) {
     const headers = table.querySelectorAll('thead th');
     headers.forEach((th, index) => {
         if (th.classList.contains('sort-bound')) return;
-        
+
         const txt = th.innerText.trim().toLowerCase();
         if (th.classList.contains('no-sort') || txt === 'actions' || txt === '' || txt === 'qr code') {
-            th.classList.add('sort-bound'); 
+            th.classList.add('sort-bound');
             return;
         }
-        
+
         th.classList.add('sort-bound');
         th.style.cursor = 'pointer';
         th.title = 'Click to sort';
-        
+
         const textSpan = document.createElement('span');
         textSpan.innerHTML = th.innerHTML;
         th.innerHTML = '';
         th.appendChild(textSpan);
-        
+
         const indicator = document.createElement('span');
         indicator.className = 'ms-1 sort-indicator text-muted';
         th.appendChild(indicator);
-        
+
         th.addEventListener('click', () => {
             const tbody = table.querySelector('tbody');
             if(!tbody) return;
-            
+
             headers.forEach(h => {
                 if(h !== th) {
                     h.dataset.sortDir = '';
@@ -39,34 +50,34 @@ window.makeTableSortable = function(table) {
                     if(ind) ind.textContent = '';
                 }
             });
-            
+
             const isAsc = th.dataset.sortDir !== 'asc';
             th.dataset.sortDir = isAsc ? 'asc' : 'desc';
             indicator.textContent = isAsc ? '↑' : '↓';
-            
+
             const rows = Array.from(tbody.querySelectorAll('tr:not(.search-no-result)'));
             if(rows.length <= 1) {
                 const inner = rows[0] ? rows[0].innerText : '';
                 if(inner.includes('No ') || inner.includes('Loading') || inner.includes('Generate') || inner.includes('Error')) return;
             }
-            
+
             rows.sort((a, b) => {
                 const cellA = a.querySelectorAll('td, th')[index];
                 const cellB = b.querySelectorAll('td, th')[index];
                 if (!cellA || !cellB) return 0;
-                
+
                 let valA = cellA.innerText.trim();
                 let valB = cellB.innerText.trim();
-                
+
                 if(valA.startsWith('RM')) valA = valA.replace('RM', '').trim();
                 if(valB.startsWith('RM')) valB = valB.replace('RM', '').trim();
                 if(valA.startsWith('#')) valA = valA.replace('#', '').trim();
                 if(valB.startsWith('#')) valB = valB.replace('#', '').trim();
-                
+
                 let cmp = 0;
                 const nA = Number(valA);
                 const nB = Number(valB);
-                
+
                 if (!isNaN(nA) && !isNaN(nB) && valA !== '' && valB !== '') {
                     cmp = nA - nB;
                 } else {
@@ -80,7 +91,7 @@ window.makeTableSortable = function(table) {
                 }
                 return isAsc ? cmp : -cmp;
             });
-            
+
             rows.forEach(r => tbody.appendChild(r));
         });
     });
@@ -102,22 +113,22 @@ document.addEventListener("DOMContentLoaded", () => {
 window.bindTableSearch = function(input) {
     if (input.classList.contains('search-bound')) return;
     input.classList.add('search-bound');
-    
+
     input.addEventListener('input', (e) => {
         const table = document.querySelector(input.getAttribute('data-table-target'));
         if (!table) return;
-        
+
         const term = e.target.value.toLowerCase().trim();
         const tbody = table.querySelector('tbody');
         if (!tbody) return;
-        
+
         let noResultRow = tbody.querySelector('.search-no-result');
         if (noResultRow) noResultRow.remove();
-        
+
         const rows = Array.from(tbody.querySelectorAll('tr'));
         let visibleCount = 0;
         let dataRowCount = 0;
-        
+
         rows.forEach(row => {
             const text = row.innerText.toLowerCase();
             // Skip placeholders
@@ -132,10 +143,17 @@ window.bindTableSearch = function(input) {
                 row.style.display = 'none';
             }
         });
-        
+
         if (visibleCount === 0 && dataRowCount > 0 && term !== '') {
             const cols = table.querySelectorAll('thead th').length || 1;
-            tbody.insertAdjacentHTML('beforeend', `<tr class="search-no-result"><td colspan="${cols}" class="text-center text-danger py-4">No matching results found for "${e.target.value}"</td></tr>`);
+            const noResRow = document.createElement('tr');
+            noResRow.className = 'search-no-result';
+            const noResCell = document.createElement('td');
+            noResCell.colSpan = cols;
+            noResCell.className = 'text-center text-danger py-4';
+            noResCell.textContent = `No matching results found for "${e.target.value}"`;
+            noResRow.appendChild(noResCell);
+            tbody.appendChild(noResRow);
         }
     });
 };
@@ -175,7 +193,7 @@ const AdminApi = {
     },
 
     checkAuth: async function() {
-        
+
         const res = await fetch('/api/auth/me');
         if (res.ok) {
             const data = await res.json();
@@ -241,7 +259,7 @@ const AdminApi = {
         const params = new URLSearchParams();
         if (startDate) params.append('startDate', startDate);
         if (endDate) params.append('endDate', endDate);
-        
+
         const res = await fetch(`/api/admin/reports/daily?${params.toString()}`);
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
@@ -254,7 +272,7 @@ const AdminApi = {
         const params = new URLSearchParams();
         if (startDate) params.append('startDate', startDate);
         if (endDate) params.append('endDate', endDate);
-        
+
         const res = await fetch(`/api/admin/reports/monthly?${params.toString()}`);
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
@@ -279,7 +297,7 @@ const AdminApi = {
     },
 
     generateQr: async function(tableNumber) {
-        const res = await fetch(`/api/table/${tableNumber}/generate-qr`, { method: 'POST' });
+        const res = await fetch(`/api/table/${encodeURIComponent(tableNumber)}/generate-qr`, { method: 'POST' });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.message || 'Failed to generate QR');
@@ -354,7 +372,7 @@ const AdminApi = {
         if (paymentStatus) params.append('paymentStatus', paymentStatus);
         if (orderStatus) params.append('orderStatus', orderStatus);
         if (sortBy) params.append('sortBy', sortBy);
-        
+
         const res = await fetch(`/api/admin/orders?${params.toString()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error('Failed to fetch orders');
         return await res.json();
@@ -420,18 +438,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                     document.getElementById("metricTables").textContent = metrics.totalTables;
                     document.getElementById("metricAiRules").textContent = metrics.totalAiRules;
                     document.getElementById("metricRevenue").textContent = "RM " + metrics.totalRevenue.toFixed(2);
-                    
+
                     // Order Overview
                     if (metrics.orderOverview) {
                         const pendingEl = document.getElementById("overviewPending");
                         if (pendingEl) pendingEl.textContent = metrics.orderOverview.pending;
-                        
+
                         const preparingEl = document.getElementById("overviewPreparing");
                         if (preparingEl) preparingEl.textContent = metrics.orderOverview.preparing;
-                        
+
                         const readyEl = document.getElementById("overviewReady");
                         if (readyEl) readyEl.textContent = metrics.orderOverview.ready;
-                        
+
                         const completedEl = document.getElementById("overviewCompleted");
                         if (completedEl) completedEl.textContent = metrics.orderOverview.completed;
                     }
@@ -448,18 +466,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                                 if (o.status === 'Preparing') statusBadge = 'bg-info text-dark';
                                 if (o.status === 'Ready') statusBadge = 'bg-success';
                                 if (o.status === 'Completed') statusBadge = 'bg-dark';
-                                
+
                                 html += `
                                     <tr>
-                                        <td class="fw-bold">#${o.id}</td>
-                                        <td><span class="badge ${statusBadge}">${o.status}</span></td>
-                                        <td>${o.paymentStatus}</td>
-                                        <td class="text-accent fw-bold">RM ${o.total.toFixed(2)}</td>
-                                        <td class="text-muted small">${o.date}</td>
+                                        <td class="fw-bold">#${escapeHtml(o.id)}</td>
+                                        <td><span class="badge ${statusBadge}">${escapeHtml(o.status)}</span></td>
+                                        <td>${escapeHtml(o.paymentStatus)}</td>
+                                        <td class="text-accent fw-bold">RM ${Number(o.total || 0).toFixed(2)}</td>
+                                        <td class="text-muted small">${escapeHtml(o.date)}</td>
                                     </tr>
                                 `;
                             });
-                            
+
                             if (recentOrdersTbody.innerHTML !== html) {
                                 recentOrdersTbody.innerHTML = html;
                             }
@@ -474,41 +492,41 @@ document.addEventListener('DOMContentLoaded', async () => {
                     isFirstLoad = false;
                 }
             };
-            
+
             await loadDashboardMetrics();
             // Poll every 8 seconds
             setInterval(loadDashboardMetrics, 8000);
         }
-        
+
         // Handle Create Admin form if present
         const createAdminForm = document.getElementById("createAdminForm");
         if (createAdminForm) {
             createAdminForm.addEventListener("submit", async (e) => {
                 e.preventDefault();
-                
+
                 const btn = document.getElementById("btnCreateAdmin");
                 const errBox = document.getElementById("createAdminError");
                 const sucBox = document.getElementById("createAdminSuccess");
                 const u = document.getElementById("newAdminUsername").value.trim();
                 const p = document.getElementById("newAdminPassword").value;
-                
+
                 btn.disabled = true;
                 btn.textContent = "Creating...";
                 errBox.classList.add("d-none");
                 sucBox.classList.add("d-none");
-                
+
                 try {
                     const res = await fetch("/api/auth/create-admin", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ username: u, password: p })
                     });
-                    
+
                     if (!res.ok) {
                         const err = await res.json().catch(() => ({}));
                         throw new Error(err.message || "Failed to create admin");
                     }
-                    
+
                     sucBox.textContent = "Admin account created successfully.";
                     sucBox.classList.remove("d-none");
                     createAdminForm.reset();
@@ -541,16 +559,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                 }
                 rulesTbody.innerHTML = rules.map(r => `
                     <tr>
-                        <td>${r.id}</td>
-                        <td class="fw-bold">${r.antecedent}</td>
+                        <td>${escapeHtml(r.id)}</td>
+                        <td class="fw-bold">${escapeHtml(r.antecedent)}</td>
                         <td><i class="bi bi-arrow-right text-muted"></i></td>
-                        <td class="fw-bold">${r.consequent}</td>
-                        <td><span class="badge bg-success">Lift: ${r.lift.toFixed(2)}</span></td>
-                        <td>Conf: ${(r.confidence * 100).toFixed(0)}%</td>
+                        <td class="fw-bold">${escapeHtml(r.consequent)}</td>
+                        <td><span class="badge bg-success">Lift: ${Number(r.lift || 0).toFixed(2)}</span></td>
+                        <td>Conf: ${(Number(r.confidence || 0) * 100).toFixed(0)}%</td>
                     </tr>
                 `).join('');
             } catch (err) {
-                rulesTbody.innerHTML = `<tr><td colspan="6" class="text-danger">Error: ${err.message}</td></tr>`;
+                rulesTbody.innerHTML = `<tr><td colspan="6" class="text-danger">Error: ${escapeHtml(err.message)}</td></tr>`;
             }
         };
 
@@ -564,7 +582,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 btnTrain.disabled = true;
                 btnTrain.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Training...';
                 logBox.classList.add("d-none");
-                
+
                 try {
                     const result = await AdminApi.runAiTraining();
                     logBox.textContent = result.log;
@@ -583,3 +601,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     }
 });
+
+    // Password visibility toggle helper
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.btnTogglePassword');
+        if (!btn) return;
+        const targetSel = btn.getAttribute('data-target');
+        const input = targetSel ? document.querySelector(targetSel) : null;
+        if (!input) return;
+        const isPassword = input.type === 'password';
+        input.type = isPassword ? 'text' : 'password';
+        const icon = btn.querySelector('i');
+        if (icon) {
+            icon.className = isPassword ? 'bi bi-eye-slash' : 'bi bi-eye';
+        }
+    });

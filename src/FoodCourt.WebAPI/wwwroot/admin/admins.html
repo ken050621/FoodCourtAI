@@ -61,7 +61,7 @@
                     <h3 class="m-0 fw-bold">Admin Management</h3>
                     <div class="text-muted small">Create and manage admin accounts</div>
                 </div>
-                <button class="btn btn-pos btn-pos-primary" data-bs-toggle="modal" data-bs-target="#adminModal" onclick="openCreateVendorModal()">
+                <button class="btn btn-pos btn-pos-primary" onclick="openCreateAdminModal()">
                     <i class="bi bi-plus-lg me-2"></i>Add Admin
                 </button>
             </div>
@@ -123,13 +123,19 @@
                         
                         <div class="mb-3">
                             <label class="form-label text-muted small fw-bold">Password <span class="text-danger" id="pwdAsterisk">*</span></label>
-                            <input type="password" class="form-control" id="adminPassword" autocomplete="new-password">
+                            <div class="input-group">
+                                <input type="password" class="form-control" id="adminPassword" autocomplete="new-password">
+                                <button type="button" class="btn btn-outline-secondary btnTogglePassword" data-target="#adminPassword" tabindex="-1"><i class="bi bi-eye"></i></button>
+                            </div>
                             <div class="form-text" id="passwordHelp">Minimum 6 characters.</div>
                         </div>
 
                         <div class="mb-3" id="confirmPasswordGroup">
                             <label class="form-label text-muted small fw-bold">Confirm Password <span class="text-danger">*</span></label>
-                            <input type="password" class="form-control" id="confirmAdminPassword" autocomplete="new-password">
+                            <div class="input-group">
+                                <input type="password" class="form-control" id="confirmAdminPassword" autocomplete="new-password">
+                                <button type="button" class="btn btn-outline-secondary btnTogglePassword" data-target="#confirmAdminPassword" tabindex="-1"><i class="bi bi-eye"></i></button>
+                            </div>
                         </div>
 
                         <div class="form-check form-switch mt-4">
@@ -206,20 +212,32 @@
             document.getElementById("btnExecuteDeleteAdmin").addEventListener("click", executeDeleteAdmin);
         });
 
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         let adminModalInstance = null;
         let confirmAddInstance = null;
         let confirmDeleteInstance = null;
         let adminIdToDelete = null;
+        let currentAdmins = [];
 
         async function loadAdmins(isBackground = false) {
             try {
                 const res = await fetch("/api/auth/admins", { cache: 'no-store' });
                 if (!res.ok) throw new Error("Failed to fetch admins");
                 const admins = await res.json();
+                currentAdmins = Array.isArray(admins) ? admins : [];
                 
                 const tbody = document.getElementById("adminListTbody");
                 
-                if (admins.length === 0) {
+                if (currentAdmins.length === 0) {
                     if (!isBackground || tbody.innerHTML === '') {
                         tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No admins found.</td></tr>';
                     }
@@ -227,20 +245,20 @@
                 }
                 
                 let html = '';
-                admins.forEach(a => {
-                    const dateStr = new Date(a.createdAt).toLocaleString();
+                currentAdmins.forEach(a => {
+                    const dateStr = a.createdAt ? new Date(a.createdAt).toLocaleString() : '';
                         
                     html += `
                         <tr class="admin-row">
-                        <td class="ps-4">#${a.userId}</td>
-                        <td class="fw-bold"><code>${a.username}</code></td>
-                        <td><span class="badge bg-primary bg-opacity-10 text-primary">${a.role}</span></td>
-                        <td>${dateStr}</td>
+                        <td class="ps-4">#${Number(a.userId)}</td>
+                        <td class="fw-bold"><code>${escapeHtml(a.username)}</code></td>
+                        <td><span class="badge bg-primary bg-opacity-10 text-primary">${escapeHtml(a.role)}</span></td>
+                        <td>${escapeHtml(dateStr)}</td>
                         <td class="text-end pe-4">
-                            <button class="btn btn-sm btn-outline-primary me-2" onclick='openEditAdminModal(${JSON.stringify(a).replace(/'/g, "&apos;")})' ">
+                            <button class="btn btn-sm btn-outline-primary me-2" onclick="openEditAdminModalById(${Number(a.userId)})" title="Edit Admin">
                                 <i class="bi bi-pencil"></i>
                             </button>
-                            <button class="btn btn-sm btn-outline-danger" onclick="promptDeleteAdmin(${a.userId})">
+                            <button class="btn btn-sm btn-outline-danger" onclick="promptDeleteAdmin(${Number(a.userId)})" title="Delete Admin">
                                 <i class="bi bi-trash"></i>
                             </button>
                         </td>
@@ -285,10 +303,17 @@
             adminModalInstance.show();
         }
 
+        function openEditAdminModalById(id) {
+            const admin = currentAdmins.find(x => Number(x.userId) === Number(id));
+            if (admin) {
+                openEditAdminModal(admin);
+            }
+        }
+
         function openEditAdminModal(admin) {
             document.getElementById("adminForm").reset();
             document.getElementById("adminId").value = admin.userId;
-            document.getElementById("adminModalTitle").innerText = "Edit Admin: " + admin.username;
+            document.getElementById("adminModalTitle").textContent = "Edit Admin: " + (admin.username || '');
             document.getElementById("adminValidationAlert").classList.add('d-none');
             
             document.getElementById("adminUsername").value = admin.username;
@@ -411,7 +436,7 @@
         }
 
         function promptDeleteAdmin(id) {
-            adminIdToDelete = id;
+            adminIdToDelete = Number(id);
             if (!confirmDeleteInstance) {
                 confirmDeleteInstance = new bootstrap.Modal(document.getElementById('confirmDeleteAdminModal'));
             }
