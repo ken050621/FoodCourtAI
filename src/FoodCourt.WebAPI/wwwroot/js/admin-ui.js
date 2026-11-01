@@ -287,6 +287,24 @@ const AdminApi = {
         return await res.json();
     },
 
+    regenerateAllQr: async function() {
+        const res = await fetch('/api/table/regenerate-all-qr', { method: 'POST' });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || 'Failed to regenerate all QR codes');
+        }
+        return await res.json();
+    },
+
+    getTableConfig: async function() {
+        const res = await fetch('/api/table/config');
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.message || ('HTTP ' + res.status));
+        }
+        return await res.json();
+    },
+
     updateTable: async function(id, data) {
         const res = await fetch(`/api/table/${id}`, {
             method: 'PUT',

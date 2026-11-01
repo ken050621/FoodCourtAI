@@ -1,65 +1,261 @@
-# FoodCourt AI - Final Year Project (FYP)
+# FoodCourtAI - Integrated Multi-Vendor Ordering & AI Recommendation System
 
-Welcome to the **FoodCourt AI** platform, an integrated multi-vendor food court ordering system powered by an Artificial Intelligence Recommendation Engine.
+[![.NET 8](https://img.shields.io/badge/.NET-8.0-blue.svg)](https://dotnet.microsoft.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791.svg)](https://www.postgresql.org/)
+[![Python ML](https://img.shields.io/badge/Python-3.10%2B-yellow.svg)](https://www.python.org/)
+[![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-purple.svg)](https://getbootstrap.com/)
+[![License](https://img.shields.io/badge/License-Academic%20FYP-green.svg)]()
 
-## System Architecture
-This project utilizes a modern monolithic API backend connected to a Vanilla JS decoupled frontend, adhering to the submitted FYP scope:
-- **Backend Framework**: .NET 8 ASP.NET Core (Web API)
-- **Database**: PostgreSQL 16 (Entity Framework Core / Npgsql)
-- **Machine Learning Engine**: Python 3 (pandas, mlxtend, psycopg2)
-- **Frontend / UI**: HTML5, Vanilla JS, Bootstrap 5 CSS
-- **Authentication**: Secure HttpOnly Cookie-based Authentication
-- **Payment Gateway**: ToyyibPay FPX Sandbox (Webhook integration)
+> **Final Year Project (FYP)**  
+> An integrated, web-based multi-vendor food court ordering and recommendation platform. Designed to eliminate physical ordering queues, streamline decentralized food stall operations, provide contactless table-based QR dining, and increase Average Order Value (AOV) through an AI-powered Market Basket Analysis (Apriori algorithm) recommendation engine.
 
-## Core Phases Implemented
-1. **Database & Auth (Phase 1-3):** Secure identity management and role-based access control (Admin, Vendor).
-2. **Vendor Management (Phase 4):** Decentralized menu management and live order tracking (Kanban board with automated background polling).
-3. **Customer App (Phase 5):** QR-code driven anonymous shopping cart and FPX payment gateway.
-4. **Table & QR System (Phase 6):** Automated generation of Base64 encoded table QR stickers for dining in.
-5. **Apriori AI Engine (Phase 9):** A fully integrated background Python process calculating association rules (Lift, Confidence) to power live cart recommendations.
-6. **Central Portal (Phase 10-11):** A unified Administration and Vendor dashboard utilizing live data polling for real-time metrics, completely replacing manual refreshes.
+---
 
-## How to Run the Project locally
+## Table of Contents
 
-### 1. Prerequisites
-- **.NET 8 SDK** installed.
-- **Python 3.12+** installed (with pip).
-- **PostgreSQL 16** running locally on port 5432.
+- [Project Overview & Objectives](#project-overview--objectives)
+- [System Architecture & Technologies](#system-architecture--technologies)
+- [Main Features & Modules](#main-features--modules)
+- [Visual Assets & Menu Catalog](#visual-assets--menu-catalog)
+- [Repository Folder Structure](#repository-folder-structure)
+- [Prerequisites](#prerequisites)
+- [Installation & Running Guide](#installation--running-guide)
+- [Default Demo Credentials](#default-demo-credentials)
+- [Documentation & Detailed Guides](#documentation--detailed-guides)
 
-### 2. Python ML Dependencies
-The backend requires the Apriori script to run properly. Install the requirements globally or in a virtual environment:
-```bash
-pip install psycopg2-binary pandas mlxtend
+---
+
+## Project Overview & Objectives
+
+In traditional food courts, customers face significant friction: standing in separate lines for different stalls, managing multiple cash transactions, and struggling to coordinate orders. Food stall vendors face order chaos, manual queue tracking, and limited cross-stall sales visibility.
+
+**FoodCourtAI** solves these challenges through:
+1. **Unified Multi-Vendor Cart**: Customers scan a table QR code and order from multiple independent stalls in a single transaction.
+2. **AI Market Basket Recommendations**: Uses the mathematical **Apriori Algorithm** to analyze historical transactions and provide real-time beverage cross-selling and combo recommendations with measured Lift and Confidence.
+3. **Decentralized Vendor Kanban Queues**: Orders automatically decompose into separate sub-orders for each stall's live preparation board with automated polling.
+4. **Flexible Hybrid Payments**: Supports traditional cash counter payments as well as official **ToyyibPay Sandbox** integration (FPX Online Banking & e-Wallet) backed by zero-trust server-side verification and automated inventory restoration.
+5. **Dynamic Mobile QR Engine**: Generates unique Base64 PNG QR code table stickers configurable with external tunnel URLs (`PublicBaseUrl`) so customers can scan using their actual smartphones.
+
+---
+
+## System Architecture & Technologies
+
+```
++-----------------------------------------------------------------------------------+
+|                                  CLIENT LAYER                                     |
+|  - Customer App (Mobile / Desktop)      - Vendor Portal      - System Admin       |
+|  (Responsive HTML5, Vanilla JavaScript ES6+, Bootstrap 5.3, Bootstrap Icons)       |
++-----------------------------------------+-----------------------------------------+
+                                          | HTTP / REST (HttpOnly Cookie Auth)
++-----------------------------------------v-----------------------------------------+
+|                              ASP.NET CORE 8 WEB API                               |
+|  - AuthController (BCrypt, Cookie Auth) - OrderController (Stock & Tx Scope)      |
+|  - MenuItemController (Cross-selling)   - VendorOrdersController (Live Kanban)    |
+|  - TableController (QRCoder Engine)     - AdminAiController (Process Runner)      |
+|  - PaymentController (Zero-Trust Webhooks)                                        |
++--------------------+------------------------------------+-------------------------+
+                     |                                    |
+                     | Entity Framework Core 8            | Process Execution
++--------------------v--------------------+     +---------v-------------------------+
+|           POSTGRESQL 16                 |     |     PYTHON 3 ML ENGINE            |
+|  - Relational Schema (10 Tables)        |     |  - Apriori Association Mining     |
+|  - Identity Keys & Restrict Cascades    |<----+  - pandas & mlxtend               |
+|  - Full Order & Customization History   |     |  - scripts/AprioriEngine/         |
++-----------------------------------------+     +-----------------------------------+
 ```
 
-### 3. Database Initialization
-Ensure your PostgreSQL database `FoodCourtDB` exists. The EF Core migrations will automatically apply on startup. Default seed data is injected directly into `FoodCourtDbContext.cs`.
+- **Backend Framework**: .NET 8 ASP.NET Core (C# Web API).
+- **Database**: PostgreSQL 16 with Entity Framework Core 8 and Npgsql.
+- **Machine Learning Engine**: Python 3.10+ (`pandas`, `mlxtend`, `psycopg2-binary`) executing Apriori Association Rule Mining.
+- **Frontend / UI**: HTML5, Vanilla ES6+ JavaScript, Bootstrap 5.3 CSS, Bootstrap Icons (no heavy JS framework overhead, fast rendering).
+- **Authentication**: Secure HttpOnly, SameSite Cookie Authentication (`FoodCourtAuth`) with role-based authorization (`Admin`, `Vendor`, `Customer`).
+- **Payment Gateway**: ToyyibPay FPX & e-Wallet Sandbox API with zero-trust verification and stock safeguards.
+- **QR Code Engine**: QRCoder generating server-side Base64 PNG data URIs.
 
-### 4. Running the C# Server
-Navigate to the Web API folder and run the server natively:
+---
+
+## Main Features & Modules
+
+### 1. Customer Dining-In Module (`/customer/`)
+- **Contactless QR Ordering**: Seamless anonymous entry via table parameters (`/customer/home.html?table=Table%201`) or central camera scanner.
+- **Multi-Vendor Cart**: Browse multiple stalls, filter by categories (*Main*, *Beverage*, *Dessert*), and combine dishes into one cart.
+- **Item Customizations**: Full support for modifier groups (e.g. *Ice Level*, *Sweetness*, *Sauce Choice*).
+- **AI Drink Cross-Selling**: Adding a food item prompts a modal offering a recommended drink pairing based on calculated association rules.
+- **AI Cart Combos**: Dynamic cart banner suggests pairing items with calculated combo bundle pricing and Lift metrics.
+- **Member Privileges**: Registered members receive an automatic 10% discount and access to historical order tracking.
+- **Live Order Tracking**: Visual step progress indicator (*Received* &rarr; *Preparing* &rarr; *Ready*).
+
+### 2. Vendor Management Module (`/vendor/`)
+- **Role-Based Access**: Each stall has isolated credentials and only sees their own menu and incoming sub-orders.
+- **Live Kanban Board**: Visual columns (*Pending*, *Preparing*, *Ready*) updating via real-time background polling.
+- **Menu & Stock Controls**: Edit prices, update stock counts, toggle availability, and configure customization modifiers.
+- **Vendor Analytics**: Real-time reports on daily transactions, monthly sales, and top-selling dishes.
+
+### 3. System Administrator Module (`/admin/`)
+- **Executive Dashboard**: High-level KPIs (Total Vendors, Tables, AI Rules, Revenue, Active Orders).
+- **Vendor Onboarding**: Add, edit, activate, or deactivate food stalls.
+- **Table & QR Management**: Configurable `PublicBaseUrl` setting, preview table QR stickers, download stickers, and perform one-click batch regeneration.
+- **AI Recommendation Engine**: Inspect active association rules, review mathematical metrics (Support, Confidence, Lift), and trigger on-demand model retraining via subprocess.
+- **Business Intelligence & Association Analytics**: Comprehensive daily and monthly sales breakdown, vendor revenue comparisons, and analytics showing revenue generated by AI cross-sell rules.
+
+### 4. Central Portal Gateway (`/index.html`)
+- Unified landing hub providing instant switching between Customer, Vendor, and Admin portals, plus an integrated camera QR scanner modal.
+
+---
+
+## Visual Assets & Menu Catalog
+
+The repository includes pre-configured, high-quality local photography assets for all demonstration menu items located in `src/FoodCourt.WebAPI/wwwroot/images/menu/`:
+
+| Malay Cuisine (Pak Ali) | Chicken Rice (Ah Keong) | Western Grill (Uncle Bob) | Kopitiam Beverage & Kopi |
+| :---: | :---: | :---: | :---: |
+| Nasi Lemak Ayam Berempah | Hainanese Steamed Chicken | Sizzling Chicken Chop | Authentic Frothy Teh Tarik |
+| Nasi Lemak Biasa | Roasted Chicken Rice | Crispy Fish & Chips | Aromatic Iced Nanyang Kopi |
+| Malaysian Curry Chicken | Side Broth & Rice | Classic Burgers & Pasta | Chilled Milo & Calamansi Tea |
+
+> [!NOTE]
+> All visual assets used by the web interface are served directly from the local WebAPI static directory (`wwwroot/images/menu/`), ensuring the system operates completely offline without relying on external image CDNs. Screenshots of the running application can be stored in `docs/screenshots/`.
+
+---
+
+## Repository Folder Structure
+
+```text
+FoodCourtAI/
+├── docs/                                  # Project Documentation
+│   ├── DATABASE_SETUP.md                  # Comprehensive PostgreSQL & EF Core setup guide
+│   └── DEMO_GUIDE.md                      # Step-by-step presentation & grading evaluation guide
+├── scripts/                               # Automation & Database Scripts
+│   ├── AprioriEngine/                     # Python Machine Learning Subsystem
+│   │   ├── .env                           # Local database password configuration
+│   │   ├── generate_rules.py              # Apriori association rule mining algorithm
+│   │   └── requirements.txt               # Python dependencies (pandas, mlxtend, psycopg2)
+│   └── database/
+│       └── seed-demo.sql                  # Idempotent PostgreSQL demonstration seed script
+├── src/                                   # Source Code
+│   └── FoodCourt.WebAPI/                  # ASP.NET Core 8 Web API Project
+│       ├── Controllers/                   # REST API Controllers (Admin, Vendor, Customer, Payment)
+│       ├── Data/                          # EF Core DbContext & Entity Configuration
+│       ├── DTOs/                          # Data Transfer Objects
+│       ├── Migrations/                    # Entity Framework Core Migration History
+│       ├── Models/                        # Domain Entities (SystemUser, Vendor, Order, etc.)
+│       ├── Options/                       # Strongly-typed configuration options (ToyyibPay)
+│       ├── Services/                      # Domain Services (ToyyibPayService)
+│       ├── wwwroot/                       # Decoupled Web Client Frontend
+│       │   ├── admin/                     # System Administration pages
+│       │   ├── css/                       # Bootstrap extensions & vendor stylesheets
+│       │   ├── customer/                  # Customer ordering, cart & tracking screens
+│       │   ├── images/menu/               # Local menu item photography assets
+│       │   ├── js/                        # Client-side API and UI logic
+│       │   ├── vendor/                    # Vendor kitchen & menu management screens
+│       │   ├── favicon.svg                # System icon
+│       │   └── index.html                 # Central Portal Gateway
+│       ├── appsettings.json               # Baseline configuration
+│       ├── FoodCourt.WebAPI.csproj        # .NET project specification
+│       └── Program.cs                     # Web application entry point & middleware pipeline
+├── .gitignore                             # Git ignore rules
+└── README.md                              # Main repository documentation
+```
+
+---
+
+## Prerequisites
+
+Ensure you have the following installed before running the project:
+
+- **.NET 8 SDK** (v8.0.x or later): [Download .NET 8](https://dotnet.microsoft.com/download/dotnet/8.0)
+- **PostgreSQL 16** (or PostgreSQL 14+): [Download PostgreSQL](https://www.postgresql.org/download/)
+- **Python 3.10+**: [Download Python](https://www.python.org/downloads/)
+- **EF Core Tools**: Install globally by running:
+  ```bash
+  dotnet tool install --global dotnet-ef
+  ```
+
+---
+
+## Installation & Running Guide
+
+### 1. Clone the Repository
+```bash
+git clone https://github.com/ken050621/FoodCourtAI.git
+cd FoodCourtAI
+```
+
+### 2. Configure Database & User Secrets
+Create the database in PostgreSQL:
+```bash
+psql -U postgres -c "CREATE DATABASE \"FoodCourtDB\";"
+```
+
+Configure your local database connection string securely using .NET User Secrets (replace `<YOUR_POSTGRES_PASSWORD>` with your password):
+```bash
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=FoodCourtDB;Username=postgres;Password=<YOUR_POSTGRES_PASSWORD>" --project src/FoodCourt.WebAPI
+```
+
+*(Optional: Configure ToyyibPay Sandbox credentials if testing online payments)*:
+```bash
+dotnet user-secrets set "ToyyibPay:SecretKey" "<YOUR_TOYYIBPAY_SECRET_KEY>" --project src/FoodCourt.WebAPI
+dotnet user-secrets set "ToyyibPay:CategoryCode" "<YOUR_TOYYIBPAY_CATEGORY_CODE>" --project src/FoodCourt.WebAPI
+```
+
+### 3. Apply EF Core Migrations
+Build the database tables and relational constraints:
+```bash
+dotnet ef database update --project src/FoodCourt.WebAPI
+```
+
+### 4. Seed Demonstration Data
+Populate the database with sample vendors, menu items with local photos, modifiers, and historical transactions:
+```bash
+psql -U postgres -d FoodCourtDB -f scripts/database/seed-demo.sql
+```
+*(On Windows PowerShell, you can run: `Get-Content scripts\database\seed-demo.sql | psql -U postgres -d FoodCourtDB`)*
+
+### 5. Set Up Python Apriori ML Environment
+Install required packages for the recommendation engine:
+```bash
+pip install -r scripts/AprioriEngine/requirements.txt
+```
+
+Set your database password in `scripts/AprioriEngine/.env`:
+```ini
+DB_PASSWORD=<YOUR_POSTGRES_PASSWORD>
+```
+
+### 6. Build & Run the Web Application
 ```bash
 cd src/FoodCourt.WebAPI
 dotnet build
 dotnet run --urls "http://localhost:5000"
 ```
 
-### 5. Using the System
-Open your browser and navigate to the Global Unified Portal:
+### 7. Access the Application
+Open your web browser and navigate to:
 **http://localhost:5000**
 
-#### Demo Credentials:
-- **System Administrator:** 
-  - Username: `admin`
-  - Password: `demo`
-- **Food Vendor 1:** 
-  - Username: `vendor`
-  - Password: `demo`
-- **Customer:** (No login required, entirely anonymous URL-based QR flow).
+---
 
-## Key Workflows to Test for Grading
-1. **AI Recommendation Test:** Add `Nasi Lemak` to the Customer cart. The system will dynamically ping the DB and recommend `Teh Tarik` based on rules generated by the Python ML algorithm.
-2. **AI Training Test:** Log in as `admin`, go to the AI Engine Dashboard, and click **Run Training Now**. This will securely spawn the Python sub-process and update the Association Rules table natively in real-time.
-3. **Vendor Live Orders:** Log in as `vendor`, and observe orders streaming into the dashboard when a customer completes a ToyyibPay checkout.
+## Default Demo Credentials
+
+All seeded demonstration accounts use the password: `demo`
+
+| Role | Username | Password | Notes |
+| :--- | :--- | :--- | :--- |
+| **System Admin** | `admin` | `demo` | Full access to portal, vendors, AI training, reports |
+| **Vendor 1 (Malay)** | `vendor` | `demo` | Pak Ali Nasi Lemak live order Kanban board |
+| **Vendor 2 (Chicken Rice)** | `chickenrice` | `demo` | Ah Keong Chicken Rice live order Kanban board |
+| **Vendor 3 (Western)** | `westernfood` | `demo` | Uncle Bob Western Grill live order Kanban board |
+| **Vendor 4 (Beverages)** | `drinkstall` | `demo` | Kopitiam Beverage & Kopi live order Kanban board |
+| **Customer (Member)** | `alex` | `demo` | Enjoys 10% member discount & order history |
+| **Customer (Guest)** | *(None)* | *(None)* | Anonymous QR dining-in ordering at Table 1 |
 
 ---
-*System implemented according to the FYP Guidelines.*
+
+## Documentation & Detailed Guides
+
+- [Database Setup & Troubleshooting Guide](docs/DATABASE_SETUP.md) &mdash; Detailed PostgreSQL setup, migrations, User Secrets guide, and common error fixes.
+- [Demonstration & Evaluation Guide](docs/DEMO_GUIDE.md) &mdash; Step-by-step walkthroughs to demonstrate table QR ordering, cart customizations, stock safeguards, ToyyibPay payments, and AI model training for project defense.
+
+---
+
+*FoodCourtAI &mdash; Final Year Project (FYP)*

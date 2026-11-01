@@ -12,10 +12,48 @@ namespace FoodCourt.WebAPI.Controllers
     public class TableController : ControllerBase
     {
         private readonly FoodCourtDbContext _context;
+        private readonly IConfiguration _configuration;
 
-        public TableController(FoodCourtDbContext context)
+        public TableController(FoodCourtDbContext context, IConfiguration configuration)
         {
             _context = context;
+            _configuration = configuration;
+        }
+
+        private string GetBaseUrl()
+        {
+            var publicUrl = _configuration["PublicBaseUrl"];
+            if (!string.IsNullOrWhiteSpace(publicUrl))
+            {
+                return publicUrl.Trim().TrimEnd('/');
+            }
+
+            return $"{Request.Scheme}://{Request.Host}".TrimEnd('/');
+        }
+
+        private string GenerateQrCodeDataUri(string tableNumber, out string qrUrl)
+        {
+            string baseUrl = GetBaseUrl();
+            qrUrl = $"{baseUrl}/customer/home.html?table={Uri.EscapeDataString(tableNumber)}";
+
+            using var qrGenerator = new QRCodeGenerator();
+            var qrCodeData = qrGenerator.CreateQrCode(qrUrl, QRCodeGenerator.ECCLevel.Q);
+            using var qrCode = new PngByteQRCode(qrCodeData);
+            byte[] qrCodeImageBytes = qrCode.GetGraphic(20);
+            return $"data:image/png;base64,{Convert.ToBase64String(qrCodeImageBytes)}";
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpGet("config")]
+        public IActionResult GetConfig()
+        {
+            string baseUrl = GetBaseUrl();
+            bool isCustom = !string.IsNullOrWhiteSpace(_configuration["PublicBaseUrl"]);
+            return Ok(new
+            {
+                publicBaseUrl = baseUrl,
+                isCustomPublicUrl = isCustom
+            });
         }
 
         [Authorize(Roles = "Admin")]
@@ -48,28 +86,39 @@ namespace FoodCourt.WebAPI.Controllers
                 _context.Tables.Add(table);
             }
 
-            string baseUrl = $"{Request.Scheme}://{Request.Host}";
-            string qrUrl = $"{baseUrl}/customer/home.html?table={Uri.EscapeDataString(tableNumber)}";
+            string base64Image = GenerateQrCodeDataUri(tableNumber, out string qrUrl);
+            table.QRCodeImage = base64Image;
+            await _context.SaveChangesAsync();
+            
+            return Ok(new 
+            { 
+                tableNumber = table.TableNumber, 
+                qrCodeImage = base64Image, 
+                url = qrUrl 
+            });
+        }
 
-            using (var qrGenerator = new QRCodeGenerator())
+        [Authorize(Roles = "Admin")]
+        [HttpPost("regenerate-all-qr")]
+        public async Task<IActionResult> RegenerateAllQrCodes()
+        {
+            var tables = await _context.Tables.ToListAsync();
+            string baseUrl = GetBaseUrl();
+
+            foreach (var table in tables)
             {
-                var qrCodeData = qrGenerator.CreateQrCode(qrUrl, QRCodeGenerator.ECCLevel.Q);
-                using (var qrCode = new PngByteQRCode(qrCodeData))
-                {
-                    byte[] qrCodeImageBytes = qrCode.GetGraphic(20);
-                    string base64Image = $"data:image/png;base64,{Convert.ToBase64String(qrCodeImageBytes)}";
-                    
-                    table.QRCodeImage = base64Image;
-                    await _context.SaveChangesAsync();
-                    
-                    return Ok(new 
-                    { 
-                        tableNumber = table.TableNumber, 
-                        qrCodeImage = base64Image, 
-                        url = qrUrl 
-                    });
-                }
+                table.QRCodeImage = GenerateQrCodeDataUri(table.TableNumber, out _);
             }
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new 
+            { 
+                success = true, 
+                count = tables.Count, 
+                baseUrl = baseUrl,
+                message = $"Successfully regenerated QR codes for {tables.Count} tables using base URL: {baseUrl}" 
+            });
         }
 
         [Authorize(Roles = "Admin")]
@@ -89,17 +138,7 @@ namespace FoodCourt.WebAPI.Controllers
 
             if (numberChanged)
             {
-                string baseUrl = $"{Request.Scheme}://{Request.Host}";
-                string qrUrl = $"{baseUrl}/customer/home.html?table={Uri.EscapeDataString(request.TableNumber)}";
-                using (var qrGenerator = new QRCodeGenerator())
-                {
-                    var qrCodeData = qrGenerator.CreateQrCode(qrUrl, QRCodeGenerator.ECCLevel.Q);
-                    using (var qrCode = new PngByteQRCode(qrCodeData))
-                    {
-                        byte[] qrCodeImageBytes = qrCode.GetGraphic(20);
-                        table.QRCodeImage = $"data:image/png;base64,{Convert.ToBase64String(qrCodeImageBytes)}";
-                    }
-                }
+                table.QRCodeImage = GenerateQrCodeDataUri(request.TableNumber, out _);
             }
 
             await _context.SaveChangesAsync();
