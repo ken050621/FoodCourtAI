@@ -294,12 +294,11 @@
         let currentUser = null;
 
         document.addEventListener("DOMContentLoaded", async () => {
+            sessionStorage.removeItem('hasSeenMemberModal');
             await checkAuth();
             
-            const isGuest = !currentUser || currentUser.role !== 'Customer';
-            const hasSeen = sessionStorage.getItem('hasSeenMemberModal');
-            if (isGuest && !hasSeen) {
-                sessionStorage.setItem('hasSeenMemberModal', 'true');
+            const isCustomer = currentUser && currentUser.role === 'Customer';
+            if (!isCustomer) {
                 showAuthModal(true);
             }
         });
@@ -356,11 +355,15 @@
         }
 
         function showAuthModal(isRegister = false) {
+            const modalEl = document.getElementById('authModal');
+            if (!modalEl) return;
             setAuthMode(isRegister);
             const err = document.getElementById('authError');
             if (err) err.classList.add('d-none');
-            const authModal = new bootstrap.Modal(document.getElementById('authModal'));
-            authModal.show();
+            const authModal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            if (!modalEl.classList.contains('show')) {
+                authModal.show();
+            }
         }
 
         function toggleAuthMode() {
@@ -396,76 +399,7 @@
                 } else {
                     await CustomerApi.login(u, p);
                 }
-                bootstrap.Modal.getInstance(document.getElementById('authModal')).hide();
-                await checkAuth();
-                
-                if (window.renderRecommendations) {
-                    window.renderRecommendations();
-                }
-            } catch (error) {
-                err.textContent = error.message;
-                err.classList.remove('d-none');
-            }
-        });
-
-        async function checkAuth() {
-            try {
-                currentUser = await CustomerApi.getMe();
-                if (currentUser && currentUser.role === 'Customer') {
-                    document.getElementById('btnAuthLogin').classList.add('d-none');
-                    document.getElementById('memberProfile').classList.remove('d-none');
-                    document.getElementById('memberName').textContent = currentUser.username;
-                } else {
-                    document.getElementById('btnAuthLogin').classList.remove('d-none');
-                    document.getElementById('memberProfile').classList.add('d-none');
-                }
-            } catch (e) {
-                console.error("Auth check failed", e);
-            }
-        }
-
-        function showAuthModal(isRegister = false) {
-            setAuthMode(isRegister);
-            const err = document.getElementById('authError');
-            if (err) err.classList.add('d-none');
-            const authModal = new bootstrap.Modal(document.getElementById('authModal'));
-            authModal.show();
-        }
-
-        function toggleAuthMode() {
-            setAuthMode(!isAuthRegisterMode);
-        }
-
-        document.getElementById('authForm')?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const u = document.getElementById('authUsername').value.trim();
-            const p = document.getElementById('authPassword').value;
-            const pConfirm = document.getElementById('authConfirmPassword').value;
-            const err = document.getElementById('authError');
-            const mismatchErr = document.getElementById('authPasswordMismatch');
-            
-            mismatchErr.classList.add('d-none');
-            err.classList.add('d-none');
-
-            if (isAuthRegisterMode) {
-                if (p.length < 6) {
-                    err.textContent = "Password must be at least 6 characters.";
-                    err.classList.remove('d-none');
-                    return;
-                }
-                if (p !== pConfirm) {
-                    mismatchErr.classList.remove('d-none');
-                    return;
-                }
-            }
-            
-            try {
-                if (isAuthRegisterMode) {
-                    await CustomerApi.register(u, p);
-                } else {
-                    await CustomerApi.login(u, p);
-                }
-                bootstrap.Modal.getInstance(document.getElementById('authModal')).hide();
+                bootstrap.Modal.getInstance(document.getElementById('authModal'))?.hide();
                 await checkAuth();
                 
                 if (window.renderRecommendations) {
@@ -478,7 +412,11 @@
         });
 
         async function logoutCustomer() {
-            await CustomerApi.logout();
+            try {
+                await CustomerApi.logout();
+            } catch (e) {
+                console.error("Logout failed", e);
+            }
             currentUser = null;
             document.getElementById('btnAuthLogin').classList.remove('d-none');
             document.getElementById('memberProfile').classList.add('d-none');
@@ -487,8 +425,8 @@
             if (window.renderRecommendations) {
                 window.renderRecommendations();
             }
+            showAuthModal(true);
         }
     </script>
-
 </body>
 </html>

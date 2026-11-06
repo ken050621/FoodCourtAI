@@ -806,15 +806,6 @@ document.addEventListener("DOMContentLoaded", async function() {
             if (toastEl) {
                 toastEl.style.display = 'none';
             }
-            if (currentDrinkRecommendation) {
-                try {
-                    let dismissed = JSON.parse(sessionStorage.getItem('dismissed_drink_ids') || '[]');
-                    if (!dismissed.includes(currentDrinkRecommendation.id)) {
-                        dismissed.push(currentDrinkRecommendation.id);
-                        sessionStorage.setItem('dismissed_drink_ids', JSON.stringify(dismissed));
-                    }
-                } catch(e) {}
-            }
             const remarkInput = document.getElementById('drinkCrossSellRemark');
             if (remarkInput) {
                 remarkInput.value = '';
@@ -828,11 +819,8 @@ document.addEventListener("DOMContentLoaded", async function() {
             try {
                 const cart = CustomerApi.getCart();
                 const cartDrinkIds = cart.filter(i => i.category === 'Beverage').map(i => i.id);
-                let dismissedIds = [];
-                try {
-                    dismissedIds = JSON.parse(sessionStorage.getItem('dismissed_drink_ids') || '[]');
-                } catch(e) {}
-                const excludedIds = Array.from(new Set([...cartDrinkIds, ...dismissedIds]));
+                // Only exclude drinks that are already in the active cart
+                const excludedIds = Array.from(new Set(cartDrinkIds));
 
                 const drink = await CustomerApi.getDrinkRecommendation(foodItemId, excludedIds);
                 if (!drink) {
@@ -860,7 +848,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                 if (badgeEl) {
                     if (drink.source === 'member_history') {
                         badgeEl.innerHTML = '<i class="bi bi-star-fill text-warning me-1"></i> Based on your past orders';
-                    } else if (drink.source === 'shared_history') {
+                    } else if (drink.source === 'shared_history' || drink.source === 'apriori_rule') {
                         badgeEl.innerHTML = '<i class="bi bi-cup-straw text-warning me-1"></i> Frequently Ordered Together';
                     } else {
                         badgeEl.innerHTML = '<i class="bi bi-fire text-danger me-1"></i> Popular Drink Choice';
@@ -1003,13 +991,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                     window.renderRecommendations();
                 }
 
-                try {
-                    let dismissed = JSON.parse(sessionStorage.getItem('dismissed_drink_ids') || '[]');
-                    if (!dismissed.includes(drink.id)) {
-                        dismissed.push(drink.id);
-                        sessionStorage.setItem('dismissed_drink_ids', JSON.stringify(dismissed));
-                    }
-                } catch(e) {}
+
 
                 if (remarkInput) {
                     remarkInput.value = '';
