@@ -60,24 +60,29 @@ namespace FoodCourt.WebAPI.Controllers
 
             var (start, end) = ParseDateRange(startDate, endDate, 30);
 
-            var rawData = await _context.Orders
+            var orders = await _context.Orders
+                .Include(o => o.VendorOrders)
                 .Where(o => (o.PaymentStatus == "Paid" || (o.PaymentMethod == "cash" && o.PaymentStatus != "Cancelled")) && o.CreatedAt >= start && o.CreatedAt < end)
-                .GroupBy(o => o.CreatedAt.Date)
-                .Select(g => new
-                {
-                    Date = g.Key,
-                    TotalOrders = g.Count(),
-                    Revenue = g.Sum(o => o.TotalAmount)
-                })
-                .OrderBy(d => d.Date)
                 .ToListAsync();
 
-            var dailyData = rawData.Select(d => new
-            {
-                Date = d.Date.ToString("yyyy-MM-dd"),
-                d.TotalOrders,
-                d.Revenue
-            }).ToList();
+            var dailyData = orders
+                .GroupBy(o => o.CreatedAt.Date)
+                .OrderBy(g => g.Key)
+                .Select(g => {
+                    var netRevenue = g.Sum(o => o.TotalAmount);
+                    var grossSales = g.Sum(o => o.VendorOrders.Sum(vo => vo.VendorTotal));
+                    var absorbedDiscount = g.Where(o => o.CustomerId != null).Sum(o => Math.Round(o.VendorOrders.Sum(vo => vo.VendorTotal) * 0.10m, 2));
+                    return new
+                    {
+                        Date = g.Key.ToString("yyyy-MM-dd"),
+                        TotalOrders = g.Count(),
+                        Revenue = netRevenue,
+                        NetRevenue = netRevenue,
+                        GrossSales = grossSales,
+                        AbsorbedDiscount = absorbedDiscount
+                    };
+                })
+                .ToList();
 
             return Ok(dailyData);
         }
@@ -92,25 +97,29 @@ namespace FoodCourt.WebAPI.Controllers
 
             var (start, end) = ParseDateRange(startDate, endDate, 365);
 
-            var rawData = await _context.Orders
+            var orders = await _context.Orders
+                .Include(o => o.VendorOrders)
                 .Where(o => (o.PaymentStatus == "Paid" || (o.PaymentMethod == "cash" && o.PaymentStatus != "Cancelled")) && o.CreatedAt >= start && o.CreatedAt < end)
-                .GroupBy(o => new { o.CreatedAt.Year, o.CreatedAt.Month })
-                .Select(g => new
-                {
-                    Year = g.Key.Year,
-                    Month = g.Key.Month,
-                    TotalOrders = g.Count(),
-                    Revenue = g.Sum(o => o.TotalAmount)
-                })
-                .OrderBy(m => m.Year).ThenBy(m => m.Month)
                 .ToListAsync();
 
-            var monthlyData = rawData.Select(d => new
-            {
-                Month = new DateTime(d.Year, d.Month, 1).ToString("yyyy-MMM"),
-                d.TotalOrders,
-                d.Revenue
-            }).ToList();
+            var monthlyData = orders
+                .GroupBy(o => new { o.CreatedAt.Year, o.CreatedAt.Month })
+                .OrderBy(g => g.Key.Year).ThenBy(g => g.Key.Month)
+                .Select(g => {
+                    var netRevenue = g.Sum(o => o.TotalAmount);
+                    var grossSales = g.Sum(o => o.VendorOrders.Sum(vo => vo.VendorTotal));
+                    var absorbedDiscount = g.Where(o => o.CustomerId != null).Sum(o => Math.Round(o.VendorOrders.Sum(vo => vo.VendorTotal) * 0.10m, 2));
+                    return new
+                    {
+                        Month = new DateTime(g.Key.Year, g.Key.Month, 1).ToString("yyyy-MMM"),
+                        TotalOrders = g.Count(),
+                        Revenue = netRevenue,
+                        NetRevenue = netRevenue,
+                        GrossSales = grossSales,
+                        AbsorbedDiscount = absorbedDiscount
+                    };
+                })
+                .ToList();
 
             return Ok(monthlyData);
         }
@@ -125,24 +134,29 @@ namespace FoodCourt.WebAPI.Controllers
 
             var (start, end) = ParseDateRange(startDate, endDate, 365 * 5);
 
-            var rawData = await _context.Orders
+            var orders = await _context.Orders
+                .Include(o => o.VendorOrders)
                 .Where(o => (o.PaymentStatus == "Paid" || (o.PaymentMethod == "cash" && o.PaymentStatus != "Cancelled")) && o.CreatedAt >= start && o.CreatedAt < end)
-                .GroupBy(o => o.CreatedAt.Year)
-                .Select(g => new
-                {
-                    Year = g.Key,
-                    TotalOrders = g.Count(),
-                    Revenue = g.Sum(o => o.TotalAmount)
-                })
-                .OrderBy(y => y.Year)
                 .ToListAsync();
 
-            var yearlyData = rawData.Select(d => new
-            {
-                Year = d.Year.ToString(),
-                d.TotalOrders,
-                d.Revenue
-            }).ToList();
+            var yearlyData = orders
+                .GroupBy(o => o.CreatedAt.Year)
+                .OrderBy(g => g.Key)
+                .Select(g => {
+                    var netRevenue = g.Sum(o => o.TotalAmount);
+                    var grossSales = g.Sum(o => o.VendorOrders.Sum(vo => vo.VendorTotal));
+                    var absorbedDiscount = g.Where(o => o.CustomerId != null).Sum(o => Math.Round(o.VendorOrders.Sum(vo => vo.VendorTotal) * 0.10m, 2));
+                    return new
+                    {
+                        Year = g.Key.ToString(),
+                        TotalOrders = g.Count(),
+                        Revenue = netRevenue,
+                        NetRevenue = netRevenue,
+                        GrossSales = grossSales,
+                        AbsorbedDiscount = absorbedDiscount
+                    };
+                })
+                .ToList();
 
             return Ok(yearlyData);
         }
@@ -162,31 +176,46 @@ namespace FoodCourt.WebAPI.Controllers
                 .Select(v => new { v.VendorId, v.VendorName })
                 .ToListAsync();
 
-            var salesData = await _context.VendorOrders
+            var vendorOrders = await _context.VendorOrders
+                .Include(vo => vo.Order)
                 .Where(vo => (vo.Order!.PaymentStatus == "Paid" || (vo.Order.PaymentMethod == "cash" && vo.Order.PaymentStatus != "Cancelled")) && vo.Order.CreatedAt >= start && vo.Order.CreatedAt < end)
-                .GroupBy(vo => vo.VendorId)
-                .Select(g => new
-                {
-                    VendorId = g.Key,
-                    TotalOrders = g.Count(),
-                    Revenue = g.Sum(vo => vo.VendorTotal)
-                })
                 .ToListAsync();
 
-            var salesDict = salesData.ToDictionary(s => s.VendorId);
+            var salesDict = vendorOrders
+                .GroupBy(vo => vo.VendorId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => {
+                        var gross = g.Sum(vo => vo.VendorTotal);
+                        var disc = g.Where(vo => vo.Order!.CustomerId != null).Sum(vo => Math.Round(vo.VendorTotal * 0.10m, 2));
+                        return new
+                        {
+                            TotalOrders = g.Count(),
+                            GrossEarnings = gross,
+                            AbsorbedDiscount = disc,
+                            CustomerPaid = gross - disc
+                        };
+                    }
+                );
 
             var vendorData = activeVendors.Select(v =>
             {
                 salesDict.TryGetValue(v.VendorId, out var s);
+                var gross = s?.GrossEarnings ?? 0m;
+                var disc = s?.AbsorbedDiscount ?? 0m;
+                var custPaid = s?.CustomerPaid ?? 0m;
                 return new
                 {
                     vendorId = v.VendorId,
                     vendorName = v.VendorName,
                     totalOrders = s?.TotalOrders ?? 0,
-                    revenue = s?.Revenue ?? 0m
+                    revenue = gross,
+                    grossEarnings = gross,
+                    absorbedDiscount = disc,
+                    customerPaid = custPaid
                 };
             })
-            .OrderByDescending(v => v.revenue)
+            .OrderByDescending(v => v.grossEarnings)
             .ThenBy(v => v.vendorName)
             .ToList();
 

@@ -330,9 +330,9 @@
                 if (type === 'daily') {
                     data = await AdminApi.getDailyReport(sd, ed);
                     
-                    thead.innerHTML = `<tr><th>Date</th><th class="text-center">Total Orders</th><th class="text-end">Revenue</th></tr>`;
+                    thead.innerHTML = `<tr><th>Date</th><th class="text-center">Total Orders</th><th class="text-end">Net Revenue (Customer)</th><th class="text-end text-success">Absorbed Discount (FC)</th><th class="text-end">Gross Sales</th></tr>`;
                     if (!data || data.length === 0) {
-                        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
+                        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
                     } else {
                         data.forEach(row => {
                             const parts = row.date.split('-');
@@ -340,65 +340,73 @@
                             const formattedDate = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
                             
                             labels.push(formattedDate);
-                            chartData.push(Number(row.revenue || 0));
+                            chartData.push(Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0));
                             tbody.innerHTML += `<tr>
                                 <td>${escapeHtml(formattedDate)}</td>
                                 <td class="text-center">${Number(row.totalOrders || 0)}</td>
-                                <td class="text-end fw-semibold">RM ${Number(row.revenue || 0).toFixed(2)}</td>
+                                <td class="text-end fw-semibold text-accent">RM ${Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0).toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${Number(row.absorbedDiscount || 0).toFixed(2)}</td>
+                                <td class="text-end fw-semibold">RM ${Number(row.grossSales !== undefined ? row.grossSales : row.revenue || 0).toFixed(2)}</td>
                             </tr>`;
                         });
                     }
                 } else if (type === 'monthly') {
                     data = await AdminApi.getMonthlyReport(sd, ed);
                     
-                    thead.innerHTML = `<tr><th>Month</th><th class="text-center">Total Orders</th><th class="text-end">Revenue</th></tr>`;
+                    thead.innerHTML = `<tr><th>Month</th><th class="text-center">Total Orders</th><th class="text-end">Net Revenue (Customer)</th><th class="text-end text-success">Absorbed Discount (FC)</th><th class="text-end">Gross Sales</th></tr>`;
                     if (!data || data.length === 0) {
-                        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
+                        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
                     } else {
                         data.forEach(row => {
                             const parts = row.month.split('-');
                             const formattedMonth = `${parts[1]} ${parts[0]}`;
                             
                             labels.push(formattedMonth);
-                            chartData.push(Number(row.revenue || 0));
+                            chartData.push(Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0));
                             tbody.innerHTML += `<tr>
                                 <td>${escapeHtml(formattedMonth)}</td>
                                 <td class="text-center">${Number(row.totalOrders || 0)}</td>
-                                <td class="text-end fw-semibold">RM ${Number(row.revenue || 0).toFixed(2)}</td>
+                                <td class="text-end fw-semibold text-accent">RM ${Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0).toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${Number(row.absorbedDiscount || 0).toFixed(2)}</td>
+                                <td class="text-end fw-semibold">RM ${Number(row.grossSales !== undefined ? row.grossSales : row.revenue || 0).toFixed(2)}</td>
                             </tr>`;
                         });
                     }
                 } else if (type === 'yearly') {
                     data = await AdminApi.getYearlyReport(sd, ed);
                     
-                    thead.innerHTML = `<tr><th>Year</th><th class="text-center">Total Orders</th><th class="text-end">Revenue</th></tr>`;
+                    thead.innerHTML = `<tr><th>Year</th><th class="text-center">Total Orders</th><th class="text-end">Net Revenue (Customer)</th><th class="text-end text-success">Absorbed Discount (FC)</th><th class="text-end">Gross Sales</th></tr>`;
                     if (!data || data.length === 0) {
-                        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
+                        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
                     } else {
                         data.forEach(row => {
                             labels.push(row.year);
-                            chartData.push(Number(row.revenue || 0));
+                            chartData.push(Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0));
                             tbody.innerHTML += `<tr>
                                 <td>${escapeHtml(row.year)}</td>
                                 <td class="text-center">${Number(row.totalOrders || 0)}</td>
-                                <td class="text-end fw-semibold">RM ${Number(row.revenue || 0).toFixed(2)}</td>
+                                <td class="text-end fw-semibold text-accent">RM ${Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0).toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${Number(row.absorbedDiscount || 0).toFixed(2)}</td>
+                                <td class="text-end fw-semibold">RM ${Number(row.grossSales !== undefined ? row.grossSales : row.revenue || 0).toFixed(2)}</td>
                             </tr>`;
                         });
                     }
                 } else if (type === 'vendor-performance') {
                     data = await AdminApi.getVendorPerformanceReport(sd, ed);
                     
-                    thead.innerHTML = `<tr><th>Vendor</th><th class="text-center">Total Orders</th><th class="text-end">Revenue</th></tr>`;
+                    thead.innerHTML = `<tr><th>Vendor</th><th class="text-center">Total Orders</th><th class="text-end">Gross Earnings (100% Payout)</th><th class="text-end text-success">FC Absorbed Discount</th><th class="text-end">Customer Paid</th></tr>`;
                     if (!data || data.length === 0) {
-                        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
+                        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
                     } else {
                         data.forEach(row => {
                             labels.push(row.vendorName);
-                            chartData.push(Number(row.revenue || 0));
+                            chartData.push(Number(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue || 0));
                             tbody.innerHTML += `<tr>
                                 <td>${escapeHtml(row.vendorName)}</td>
                                 <td class="text-center">${Number(row.totalOrders || 0)}</td>
-                                <td class="text-end fw-semibold">RM ${Number(row.revenue || 0).toFixed(2)}</td>
+                                <td class="text-end fw-semibold text-success">RM ${Number(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue || 0).toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${Number(row.absorbedDiscount || 0).toFixed(2)}</td>
+                                <td class="text-end text-accent">RM ${Number(row.customerPaid !== undefined ? row.customerPaid : row.revenue || 0).toFixed(2)}</td>
                             </tr>`;
                         });
                     }

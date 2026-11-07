@@ -422,6 +422,20 @@ document.addEventListener("DOMContentLoaded", async function() {
                             </div>
                         `;
                     });
+
+                    // Allow deselecting a modifier option if clicked again
+                    modContainer.querySelectorAll('.modifier-radio').forEach(radio => {
+                        radio.dataset.wasChecked = radio.checked ? 'true' : 'false';
+                        radio.addEventListener('click', function() {
+                            if (this.dataset.wasChecked === 'true') {
+                                this.checked = false;
+                                this.dataset.wasChecked = 'false';
+                            } else {
+                                modContainer.querySelectorAll(`input[name="${this.name}"]`).forEach(r => r.dataset.wasChecked = 'false');
+                                this.dataset.wasChecked = 'true';
+                            }
+                        });
+                    });
                 }
             }
 
@@ -557,6 +571,20 @@ document.addEventListener("DOMContentLoaded", async function() {
                             </div>
                         `;
                     });
+
+                    // Allow deselecting a modifier option if clicked again
+                    mod1Container.querySelectorAll('.combo-item1-radio').forEach(radio => {
+                        radio.dataset.wasChecked = radio.checked ? 'true' : 'false';
+                        radio.addEventListener('click', function() {
+                            if (this.dataset.wasChecked === 'true') {
+                                this.checked = false;
+                                this.dataset.wasChecked = 'false';
+                            } else {
+                                mod1Container.querySelectorAll(`input[name="${this.name}"]`).forEach(r => r.dataset.wasChecked = 'false');
+                                this.dataset.wasChecked = 'true';
+                            }
+                        });
+                    });
                 } else {
                     mod1Container.innerHTML = '<span class="text-muted small fst-italic">Standard preparation</span>';
                 }
@@ -603,6 +631,20 @@ document.addEventListener("DOMContentLoaded", async function() {
                                 <div class="d-flex flex-wrap">${optsHtml}</div>
                             </div>
                         `;
+                    });
+
+                    // Allow deselecting a modifier option if clicked again
+                    mod2Container.querySelectorAll('.combo-item2-radio').forEach(radio => {
+                        radio.dataset.wasChecked = radio.checked ? 'true' : 'false';
+                        radio.addEventListener('click', function() {
+                            if (this.dataset.wasChecked === 'true') {
+                                this.checked = false;
+                                this.dataset.wasChecked = 'false';
+                            } else {
+                                mod2Container.querySelectorAll(`input[name="${this.name}"]`).forEach(r => r.dataset.wasChecked = 'false');
+                                this.dataset.wasChecked = 'true';
+                            }
+                        });
                     });
                 } else {
                     mod2Container.innerHTML = '<span class="text-muted small fst-italic">Standard preparation</span>';
@@ -905,6 +947,7 @@ document.addEventListener("DOMContentLoaded", async function() {
 
                         // Allow deselecting a modifier option if clicked again
                         modContainer.querySelectorAll('.quick-drink-mod-radio').forEach(radio => {
+                            radio.dataset.wasChecked = radio.checked ? 'true' : 'false';
                             radio.addEventListener('click', function() {
                                 if (this.dataset.wasChecked === 'true') {
                                     this.checked = false;
@@ -1200,12 +1243,70 @@ document.addEventListener("DOMContentLoaded", async function() {
     const checkoutForm = document.getElementById("checkoutForm");
     if (checkoutForm) {
         const tableNoInput = document.getElementById("tableNo");
-        const scannedTable = localStorage.getItem("scanned_table");
-        if (scannedTable) {
-            tableNoInput.value = scannedTable;
-            const helper = tableNoInput.nextElementSibling;
-            if(helper) helper.textContent = `Table ${scannedTable} detected from QR scan.`;
-        }
+        const tableNumberBlock = document.getElementById("tableNumberBlock");
+        const takeawayInfoBlock = document.getElementById("takeawayInfoBlock");
+        const tableFeedback = document.getElementById("tableStatusFeedback");
+        const radioDineIn = document.getElementById("orderTypeDineIn");
+        const radioTakeaway = document.getElementById("orderTypeTakeaway");
+        const btnPlaceOrder = document.getElementById("btnPlaceOrder");
+
+        let currentValidatedTable = null;
+
+        const updateTableValidation = async () => {
+            const isTakeaway = radioTakeaway && radioTakeaway.checked;
+            if (isTakeaway) {
+                if (tableNumberBlock) tableNumberBlock.classList.add('d-none');
+                if (takeawayInfoBlock) takeawayInfoBlock.classList.remove('d-none');
+                if (tableNoInput) {
+                    tableNoInput.value = 'Takeaway';
+                }
+                if (tableFeedback) tableFeedback.innerHTML = '';
+                if (btnPlaceOrder) btnPlaceOrder.disabled = false;
+                return;
+            }
+
+            // Dine-in mode
+            if (tableNumberBlock) tableNumberBlock.classList.remove('d-none');
+            if (takeawayInfoBlock) takeawayInfoBlock.classList.add('d-none');
+
+            const scannedTable = localStorage.getItem("scanned_table");
+            if (!scannedTable || !scannedTable.trim()) {
+                if (tableNoInput) tableNoInput.value = '';
+                if (tableFeedback) {
+                    tableFeedback.innerHTML = '<span class="text-danger fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>No table QR code detected. Please scan a table QR code or select <strong>Takeaway</strong> above.</span>';
+                }
+                currentValidatedTable = null;
+                if (btnPlaceOrder) btnPlaceOrder.disabled = true;
+                return;
+            }
+
+            if (tableFeedback) {
+                tableFeedback.innerHTML = '<span class="text-muted"><span class="spinner-border spinner-border-sm me-1"></span>Verifying table...</span>';
+            }
+
+            const valResult = await CustomerApi.validateTable(scannedTable);
+            if (valResult.valid && valResult.isActive) {
+                currentValidatedTable = valResult.tableNumber;
+                if (tableNoInput) tableNoInput.value = valResult.tableNumber;
+                if (tableFeedback) {
+                    tableFeedback.innerHTML = `<span class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i>${escapeHtml(valResult.tableNumber)} verified from QR scan</span>`;
+                }
+                if (btnPlaceOrder) btnPlaceOrder.disabled = false;
+            } else {
+                currentValidatedTable = null;
+                if (tableNoInput) tableNoInput.value = scannedTable;
+                if (tableFeedback) {
+                    const msg = valResult.message || "Invalid or inactive table.";
+                    tableFeedback.innerHTML = `<span class="text-danger fw-bold"><i class="bi bi-x-circle-fill me-1"></i>${escapeHtml(msg)} Please select <strong>Takeaway</strong> or scan an active table QR.</span>`;
+                }
+                if (btnPlaceOrder) btnPlaceOrder.disabled = true;
+            }
+        };
+
+        if (radioDineIn) radioDineIn.addEventListener('change', updateTableValidation);
+        if (radioTakeaway) radioTakeaway.addEventListener('change', updateTableValidation);
+
+        await updateTableValidation();
 
         let currentUser = null;
         try { currentUser = await CustomerApi.getMe(); } catch(e) {}
@@ -1241,27 +1342,40 @@ document.addEventListener("DOMContentLoaded", async function() {
                 return;
             }
 
+            const isTakeaway = radioTakeaway && radioTakeaway.checked;
+            let orderTableNo = "";
+            let orderType = "dine_in";
+
+            if (isTakeaway) {
+                orderTableNo = "Takeaway";
+                orderType = "takeaway";
+            } else {
+                if (!currentValidatedTable) {
+                    alert("Please scan a valid active table QR code or select Takeaway.");
+                    return;
+                }
+                orderTableNo = currentValidatedTable;
+                orderType = "dine_in";
+            }
+
             const btn = document.getElementById("btnPlaceOrder");
             const errBox = document.getElementById("checkoutError");
             btn.disabled = true;
             btn.textContent = "Processing...";
             if (errBox) errBox.classList.add("d-none");
 
-            const tableNo = document.getElementById("tableNo").value;
             const method = document.getElementById("paymentMethod").value;
 
             try {
-                const result = await CustomerApi.placeOrder(tableNo, method);
+                const result = await CustomerApi.placeOrder(orderTableNo, method, orderType);
                 if (result.paymentUrl) {
                     window.location.href = result.paymentUrl;
                 } else {
                     window.location.href = "/customer/confirmation.html";
                 }
             } catch (err) {
-                // Restore button so user can retry
                 btn.disabled = false;
                 btn.textContent = "Place Order";
-                // Show error message
                 if (errBox) {
                     errBox.textContent = err.message || "Failed to place order. Please try again.";
                     errBox.classList.remove("d-none");
@@ -1453,12 +1567,14 @@ document.addEventListener("DOMContentLoaded", async function() {
                 orderCard.className = 'order-tracker-card mb-5 border-bottom pb-4';
                 const safeOrderId = escapeHtml(order.id);
                 const safeAttrOrderId = escapeAttr(order.id);
+                const isTakeawayOrder = order.table && order.table.toLowerCase() === 'takeaway';
                 const safeTableNumber = escapeHtml(order.table);
+                const tableDisplayHtml = isTakeawayOrder ? '<span class="badge bg-info-subtle text-info-emphasis px-3 py-1 fs-6"><i class="bi bi-bag-check me-1"></i>Takeaway</span>' : `Table ${safeTableNumber}`;
 
                 orderCard.innerHTML = `
                     <div class="text-center mb-4">
                         <h1 class="display-4 fw-bold text-dark">#${safeOrderId}</h1>
-                        <p class="text-muted mb-1">Table ${safeTableNumber}</p>
+                        <p class="text-muted mb-1">${tableDisplayHtml}</p>
                         <p class="text-muted small">${escapeHtml(dateStr)}</p>
                         <h4 class="mt-3 text-accent">${escapeHtml(msg)}</h4>
                     </div>

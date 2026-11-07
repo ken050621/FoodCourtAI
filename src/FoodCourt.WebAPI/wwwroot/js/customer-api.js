@@ -22,6 +22,19 @@ const CustomerApi = {
         return [];
     },
 
+    validateTable: async function(tableNumber) {
+        if (!tableNumber) return { valid: false, message: "No table specified" };
+        try {
+            const res = await fetch(`/api/table/validate/${encodeURIComponent(tableNumber.trim())}`);
+            if (res.ok) {
+                return await res.json();
+            }
+        } catch (e) {
+            console.warn("Table validation failed", e);
+        }
+        return { valid: false, message: "Network error validating table" };
+    },
+
     checkStock: async function(itemIds) {
         try {
             const res = await fetch('/api/menuitem/check-stock', {
@@ -177,9 +190,10 @@ const CustomerApi = {
     },
 
     // Checkout
-    placeOrder: async function(tableNo, paymentMethod) {
+    placeOrder: async function(tableNo, paymentMethod, orderType) {
         const payload = {
             tableNo: tableNo,
+            orderType: orderType || (tableNo && tableNo.toLowerCase() === 'takeaway' ? 'takeaway' : 'dine_in'),
             paymentMethod: paymentMethod,
             items: this.getCart().map(i => ({ 
                 id: i.id, 

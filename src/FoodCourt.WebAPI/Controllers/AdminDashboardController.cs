@@ -50,12 +50,12 @@ namespace FoodCourt.WebAPI.Controllers
                 else if (overallStatus == "Completed") completedOrders++;
             }
 
-            // Recent Orders (Top 5 actual Orders)
+            // Recent Orders (Top 10 actual Orders, ordered by newest OrderId)
             var recentOrdersList = await _context.Orders
                 .Include(o => o.VendorOrders)
                 .Where(o => o.PaymentStatus == "Paid" || o.PaymentMethod == "cash")
-                .OrderByDescending(o => o.CreatedAt)
-                .Take(5)
+                .OrderByDescending(o => o.OrderId)
+                .Take(10)
                 .ToListAsync();
 
             var recentOrders = recentOrdersList.Select(o => {

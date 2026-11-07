@@ -68,25 +68,28 @@ namespace FoodCourt.WebAPI.Controllers
 
             var (start, end) = ParseDateRange(startDate, endDate, 30);
 
-            var rawData = await _context.VendorOrders
+            var rawOrders = await _context.VendorOrders
                 .Include(vo => vo.Order)
-                .Where(vo => vo.VendorId == vendorId && (vo.Order!.PaymentStatus == "Paid" || vo.Order.PaymentMethod == "cash") && vo.Order.CreatedAt >= start && vo.Order.CreatedAt <= end)
-                .GroupBy(vo => vo.Order!.CreatedAt.Date)
-                .Select(g => new
-                {
-                    Date = g.Key,
-                    TotalOrders = g.Select(vo => vo.OrderId).Distinct().Count(),
-                    Revenue = g.Sum(vo => vo.VendorTotal)
-                })
-                .OrderBy(d => d.Date)
+                .Where(vo => vo.VendorId == vendorId && (vo.Order!.PaymentStatus == "Paid" || (vo.Order.PaymentMethod == "cash" && vo.Order.PaymentStatus != "Cancelled")) && vo.Order.CreatedAt >= start && vo.Order.CreatedAt <= end)
                 .ToListAsync();
 
-            var dailyData = rawData.Select(d => new
-            {
-                Date = d.Date.ToString("yyyy-MM-dd"),
-                d.TotalOrders,
-                d.Revenue
-            }).ToList();
+            var dailyData = rawOrders
+                .GroupBy(vo => vo.Order!.CreatedAt.Date)
+                .OrderBy(g => g.Key)
+                .Select(g => {
+                    var gross = g.Sum(vo => vo.VendorTotal);
+                    var disc = g.Where(vo => vo.Order!.CustomerId != null).Sum(vo => Math.Round(vo.VendorTotal * 0.10m, 2));
+                    return new
+                    {
+                        Date = g.Key.ToString("yyyy-MM-dd"),
+                        TotalOrders = g.Select(vo => vo.OrderId).Distinct().Count(),
+                        Revenue = gross,
+                        GrossEarnings = gross,
+                        AbsorbedDiscount = disc,
+                        CustomerPaid = gross - disc
+                    };
+                })
+                .ToList();
 
             return Ok(dailyData);
         }
@@ -104,26 +107,28 @@ namespace FoodCourt.WebAPI.Controllers
 
             var (start, end) = ParseDateRange(startDate, endDate, 365);
 
-            var rawData = await _context.VendorOrders
+            var rawOrders = await _context.VendorOrders
                 .Include(vo => vo.Order)
-                .Where(vo => vo.VendorId == vendorId && (vo.Order!.PaymentStatus == "Paid" || vo.Order.PaymentMethod == "cash") && vo.Order.CreatedAt >= start && vo.Order.CreatedAt <= end)
-                .GroupBy(vo => new { vo.Order!.CreatedAt.Year, vo.Order!.CreatedAt.Month })
-                .Select(g => new
-                {
-                    Year = g.Key.Year,
-                    Month = g.Key.Month,
-                    TotalOrders = g.Select(vo => vo.OrderId).Distinct().Count(),
-                    Revenue = g.Sum(vo => vo.VendorTotal)
-                })
-                .OrderBy(m => m.Year).ThenBy(m => m.Month)
+                .Where(vo => vo.VendorId == vendorId && (vo.Order!.PaymentStatus == "Paid" || (vo.Order.PaymentMethod == "cash" && vo.Order.PaymentStatus != "Cancelled")) && vo.Order.CreatedAt >= start && vo.Order.CreatedAt <= end)
                 .ToListAsync();
 
-            var monthlyData = rawData.Select(d => new
-            {
-                Month = new DateTime(d.Year, d.Month, 1).ToString("yyyy-MMM"),
-                d.TotalOrders,
-                d.Revenue
-            }).ToList();
+            var monthlyData = rawOrders
+                .GroupBy(vo => new { vo.Order!.CreatedAt.Year, vo.Order!.CreatedAt.Month })
+                .OrderBy(g => g.Key.Year).ThenBy(g => g.Key.Month)
+                .Select(g => {
+                    var gross = g.Sum(vo => vo.VendorTotal);
+                    var disc = g.Where(vo => vo.Order!.CustomerId != null).Sum(vo => Math.Round(vo.VendorTotal * 0.10m, 2));
+                    return new
+                    {
+                        Month = new DateTime(g.Key.Year, g.Key.Month, 1).ToString("yyyy-MMM"),
+                        TotalOrders = g.Select(vo => vo.OrderId).Distinct().Count(),
+                        Revenue = gross,
+                        GrossEarnings = gross,
+                        AbsorbedDiscount = disc,
+                        CustomerPaid = gross - disc
+                    };
+                })
+                .ToList();
 
             return Ok(monthlyData);
         }

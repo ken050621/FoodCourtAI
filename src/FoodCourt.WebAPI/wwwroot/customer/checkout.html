@@ -19,11 +19,37 @@
     <div class="container-fluid mt-4">
         <form id="checkoutForm">
             
-            <h6 class="fw-bold text-muted text-uppercase mb-2">Dine In Details</h6>
+            <h6 class="fw-bold text-muted text-uppercase mb-2">Dining Option</h6>
             <div class="vendor-card p-3 mb-4">
-                <label class="form-label fw-bold small">Table Number</label>
-                <input type="text" class="form-control" id="tableNo" placeholder="Enter table number (e.g. 1)" required>
-                <div class="form-text small">Enter your table number or "Takeaway"</div>
+                <div class="btn-group w-100 mb-3" role="group" aria-label="Dining Option">
+                    <input type="radio" class="btn-check" name="orderType" id="orderTypeDineIn" value="dine_in" checked autocomplete="off">
+                    <label class="btn btn-outline-primary py-2 fw-bold" for="orderTypeDineIn" id="lblOrderTypeDineIn">
+                        <i class="bi bi-shop me-1"></i> Dine-in
+                    </label>
+
+                    <input type="radio" class="btn-check" name="orderType" id="orderTypeTakeaway" value="takeaway" autocomplete="off">
+                    <label class="btn btn-outline-primary py-2 fw-bold" for="orderTypeTakeaway" id="lblOrderTypeTakeaway">
+                        <i class="bi bi-bag-check me-1"></i> Takeaway
+                    </label>
+                </div>
+
+                <!-- Table Number Block (for Dine-in) -->
+                <div id="tableNumberBlock">
+                    <label class="form-label fw-bold small">Table Number</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light text-muted"><i class="bi bi-qr-code-scan"></i></span>
+                        <input type="text" class="form-control bg-light" id="tableNo" placeholder="No table scanned" readonly>
+                    </div>
+                    <div id="tableStatusFeedback" class="form-text small mt-1"></div>
+                </div>
+
+                <!-- Takeaway Info Block -->
+                <div id="takeawayInfoBlock" class="d-none">
+                    <div class="alert alert-info py-2 px-3 small mb-0 d-flex align-items-center">
+                        <i class="bi bi-info-circle-fill me-2 fs-5"></i>
+                        <div><strong>Takeaway Order:</strong> Please collect your food at the vendor counters when your order is ready.</div>
+                    </div>
+                </div>
             </div>
 
             <h6 class="fw-bold text-muted text-uppercase mb-2">Payment Method</h6>

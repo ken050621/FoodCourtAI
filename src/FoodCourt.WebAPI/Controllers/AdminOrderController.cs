@@ -78,6 +78,12 @@ namespace FoodCourt.WebAPI.Controllers
                     id = o.OrderId,
                     table = o.Table != null ? o.Table.TableNumber : "?",
                     total = o.TotalAmount,
+                    customerPaid = o.TotalAmount,
+                    isMember = o.CustomerId != null,
+                    grossTotal = o.VendorOrders.Sum(vo => vo.VendorTotal),
+                    discountAmount = o.CustomerId != null ? Math.Round(o.VendorOrders.Sum(vo => vo.VendorTotal) * 0.10m, 2) : 0m,
+                    absorbedDiscount = o.CustomerId != null ? Math.Round(o.VendorOrders.Sum(vo => vo.VendorTotal) * 0.10m, 2) : 0m,
+                    vendorEarnings = o.VendorOrders.Sum(vo => vo.VendorTotal),
                     paymentStatus = o.PaymentStatus,
                     paymentMethod = o.PaymentMethod,
                     createdAt = o.CreatedAt,
@@ -96,6 +102,12 @@ namespace FoodCourt.WebAPI.Controllers
                     id = o.id,
                     table = o.table,
                     total = o.total,
+                    customerPaid = o.customerPaid,
+                    isMember = o.isMember,
+                    grossTotal = o.grossTotal,
+                    discountAmount = o.discountAmount,
+                    absorbedDiscount = o.absorbedDiscount,
+                    vendorEarnings = o.vendorEarnings,
                     paymentStatus = o.paymentStatus,
                     paymentMethod = o.paymentMethod,
                     date = o.createdAt.ToLocalTime().ToString("MMM dd, yyyy HH:mm"),
@@ -135,10 +147,23 @@ namespace FoodCourt.WebAPI.Controllers
             else if (allStatuses.Any() && allStatuses.All(s => s == "Ready" || s == "Completed")) overallStatus = "Ready";
             else if (allStatuses.Any(s => s == "Preparing" || s == "Ready")) overallStatus = "Preparing";
 
+            var isMember = order.CustomerId != null;
+            var grossTotal = order.VendorOrders.Sum(vo => vo.VendorTotal);
+            var discountAmount = isMember ? Math.Round(grossTotal * 0.10m, 2) : 0m;
+            var customerPaid = order.TotalAmount;
+            var absorbedDiscount = discountAmount;
+            var vendorEarningsTotal = grossTotal;
+
             var result = new {
                 id = order.OrderId,
                 table = order.Table?.TableNumber ?? "?",
                 total = order.TotalAmount,
+                customerPaid,
+                isMember,
+                grossTotal,
+                discountAmount,
+                absorbedDiscount,
+                vendorEarningsTotal,
                 paymentStatus = order.PaymentStatus,
                 paymentMethod = order.PaymentMethod,
                 billCode = order.ToyyibPayBillCode,
@@ -149,6 +174,10 @@ namespace FoodCourt.WebAPI.Controllers
                     vendorName = vo.Vendor?.VendorName ?? "Unknown",
                     status = vo.Status,
                     total = vo.VendorTotal,
+                    grossTotal = vo.VendorTotal,
+                    vendorEarnings = vo.VendorTotal,
+                    discountAmount = isMember ? Math.Round(vo.VendorTotal * 0.10m, 2) : 0m,
+                    customerPays = isMember ? (vo.VendorTotal - Math.Round(vo.VendorTotal * 0.10m, 2)) : vo.VendorTotal,
                     items = vo.OrderItems.Select(oi => new {
                         name = oi.MenuItem?.Name ?? "Unknown",
                         qty = oi.Quantity,

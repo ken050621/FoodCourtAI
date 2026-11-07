@@ -31,24 +31,48 @@ namespace FoodCourt.WebAPI.Controllers
             if (request.Items == null || !request.Items.Any())
                 return BadRequest("Order must contain items");
 
-            // 1. Validate Table against existing tables (Never auto-create arbitrary tables from untrusted input)
-            var trimmedTableNo = request.TableNo?.Trim();
-            if (string.IsNullOrWhiteSpace(trimmedTableNo) || trimmedTableNo.Length > 20)
-                return BadRequest(new { message = "Valid table number is required (maximum 20 characters)." });
+            // 1. Validate Table against existing tables / OrderType
+            bool isTakeaway = string.Equals(request.OrderType, "takeaway", StringComparison.OrdinalIgnoreCase) ||
+                              string.Equals(request.TableNo?.Trim(), "takeaway", StringComparison.OrdinalIgnoreCase);
 
-            var table = await _context.Tables.FirstOrDefaultAsync(t =>
-                t.TableNumber.ToLower() == trimmedTableNo.ToLower() ||
-                t.TableNumber.ToLower() == "table " + trimmedTableNo.ToLower());
-
-            if (table == null && int.TryParse(trimmedTableNo, out int num))
+            Table? table = null;
+            if (isTakeaway)
             {
-                table = await _context.Tables.FirstOrDefaultAsync(t =>
-                    t.TableNumber == num.ToString() || t.TableNumber == $"Table {num}");
+                table = await _context.Tables.FirstOrDefaultAsync(t => t.TableNumber == "Takeaway");
+                if (table == null)
+                {
+                    table = new Table { TableNumber = "Takeaway", IsActive = true };
+                    _context.Tables.Add(table);
+                    await _context.SaveChangesAsync();
+                }
             }
-
-            if (table == null)
+            else
             {
-                return BadRequest(new { message = $"Table '{trimmedTableNo}' is not a recognized table. Please check your table number or scan a table QR code." });
+                var trimmedTableNo = request.TableNo?.Trim();
+                if (string.IsNullOrWhiteSpace(trimmedTableNo) || trimmedTableNo.Length > 20)
+                    return BadRequest(new { message = "Valid table number is required for Dine-in (maximum 20 characters)." });
+
+                table = await _context.Tables.FirstOrDefaultAsync(t =>
+                    (t.TableNumber.ToLower() == trimmedTableNo.ToLower() ||
+                     t.TableNumber.ToLower() == "table " + trimmedTableNo.ToLower()) &&
+                     t.TableNumber != "Takeaway");
+
+                if (table == null && int.TryParse(trimmedTableNo, out int num))
+                {
+                    table = await _context.Tables.FirstOrDefaultAsync(t =>
+                        (t.TableNumber == num.ToString() || t.TableNumber == $"Table {num}") &&
+                        t.TableNumber != "Takeaway");
+                }
+
+                if (table == null)
+                {
+                    return BadRequest(new { message = $"Table '{trimmedTableNo}' is not a recognized table. Please check your table number, scan a table QR code, or select Takeaway." });
+                }
+
+                if (!table.IsActive)
+                {
+                    return BadRequest(new { message = $"Table '{table.TableNumber}' is currently inactive. Please choose Takeaway or ask staff for assistance." });
+                }
             }
 
             // Validate item request constraints
@@ -379,6 +403,7 @@ namespace FoodCourt.WebAPI.Controllers
     public class CreateOrderRequest
     {
         public string TableNo { get; set; } = string.Empty;
+        public string? OrderType { get; set; }
         public string PaymentMethod { get; set; } = string.Empty;
         public List<CartItemRequest> Items { get; set; } = new List<CartItemRequest>();
     }

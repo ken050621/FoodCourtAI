@@ -703,12 +703,50 @@ document.addEventListener("DOMContentLoaded", async () => {
                                 <span class="order-ticket-id fw-bold fs-5">#${escapeHtml(order.orderId)}</span>
                                 <span class="order-ticket-time text-muted small"><i class="bi bi-clock"></i> ${escapeHtml(order.time)}</span>
                             </div>
-                            <div class="mb-3"><span class="badge bg-light text-dark border p-2"><i class="bi bi-geo-alt"></i> Table ${escapeHtml(order.tableNumber)}</span></div>
+                            <div class="mb-3"><span class="badge bg-light text-dark border p-2"><i class="bi bi-geo-alt"></i> ${order.tableNumber && order.tableNumber.toLowerCase() === 'takeaway' ? 'Takeaway' : 'Table ' + escapeHtml(order.tableNumber)}</span></div>
                             <div class="order-ticket-items border-top pt-2">${itemsHtml}</div>
-                            <div class="order-ticket-total d-flex justify-content-between fw-bold mt-2 pt-2 border-top">
-                                <span>Total</span>
-                                <span class="text-accent">RM ${Number(order.vendorTotal || 0).toFixed(2)}</span>
+                            ${order.isMember ? `
+                            <div class="order-ticket-pricing mt-2 pt-2 border-top">
+                                <div class="d-flex justify-content-between small text-muted">
+                                    <span>Gross Total</span>
+                                    <span>RM ${Number(order.grossTotal !== undefined ? order.grossTotal : order.vendorTotal || 0).toFixed(2)}</span>
+                                </div>
+                                <div class="d-flex justify-content-between small text-success">
+                                    <span>Member Discount (10%)</span>
+                                    <span>-RM ${Number(order.discountAmount || 0).toFixed(2)}</span>
+                                </div>
+                                <div class="text-end text-muted fst-italic mb-1" style="font-size: 0.72rem;">
+                                    *Absorbed by Food Court
+                                </div>
+                                <div class="d-flex justify-content-between fw-bold pt-1 border-top">
+                                    <span>Customer Pays</span>
+                                    <span class="text-accent">RM ${Number(order.customerPays !== undefined ? order.customerPays : order.vendorTotal || 0).toFixed(2)}</span>
+                                </div>
+                                <div class="d-flex justify-content-between small fw-bold text-success pt-1">
+                                    <span>Vendor Earnings (100%)</span>
+                                    <span>RM ${Number(order.grossTotal !== undefined ? order.grossTotal : order.vendorTotal || 0).toFixed(2)}</span>
+                                </div>
+                                ${order.paymentMethod === 'cash' ? `
+                                <div class="alert alert-warning py-1 px-2 mt-2 mb-0 small text-center fw-bold">
+                                    <i class="bi bi-cash-stack me-1"></i>Collect from Customer: RM ${Number(order.customerPays !== undefined ? order.customerPays : order.vendorTotal || 0).toFixed(2)}
+                                </div>` : ''}
                             </div>
+                            ` : `
+                            <div class="order-ticket-pricing mt-2 pt-2 border-top">
+                                <div class="d-flex justify-content-between fw-bold">
+                                    <span>Total</span>
+                                    <span class="text-accent">RM ${Number(order.vendorTotal || 0).toFixed(2)}</span>
+                                </div>
+                                <div class="d-flex justify-content-between small text-muted pt-1">
+                                    <span>Vendor Earnings</span>
+                                    <span class="fw-bold text-success">RM ${Number(order.vendorTotal || 0).toFixed(2)}</span>
+                                </div>
+                                ${order.paymentMethod === 'cash' ? `
+                                <div class="alert alert-warning py-1 px-2 mt-2 mb-0 small text-center fw-bold">
+                                    <i class="bi bi-cash-stack me-1"></i>Collect from Customer: RM ${Number(order.vendorTotal || 0).toFixed(2)}
+                                </div>` : ''}
+                            </div>
+                            `}
                             ${actionBtn}
                         </div>
                     `;
@@ -780,7 +818,19 @@ document.addEventListener("DOMContentLoaded", async () => {
                                 </td>
                                 <td>${escapeHtml(o.tableNumber)}</td>
                                 <td><div class="text-truncate" style="max-width: 200px;" title="${escapeAttr(itemsStr)}">${escapeHtml(itemsStr)}</div></td>
-                                <td class="fw-bold text-accent">RM ${Number(o.vendorTotal || 0).toFixed(2)}</td>
+                                <td>
+                                    ${o.isMember ? `
+                                    <div class="fw-bold text-dark">Gross: RM ${Number(o.grossTotal !== undefined ? o.grossTotal : o.vendorTotal || 0).toFixed(2)}</div>
+                                    <div class="small text-success">10% Disc: -RM ${Number(o.discountAmount || 0).toFixed(2)} <span class="badge bg-light text-muted border" style="font-size:0.65rem">FC Absorbed</span></div>
+                                    <div class="small fw-bold text-accent">Customer Pays: RM ${Number(o.customerPays !== undefined ? o.customerPays : o.vendorTotal || 0).toFixed(2)}</div>
+                                    <div class="small text-muted">Vendor Earnings: <span class="text-success fw-bold">RM ${Number(o.grossTotal !== undefined ? o.grossTotal : o.vendorTotal || 0).toFixed(2)}</span></div>
+                                    ${o.paymentMethod === 'cash' ? `<div class="badge bg-warning text-dark mt-1"><i class="bi bi-cash-stack me-1"></i>Collect: RM ${Number(o.customerPays !== undefined ? o.customerPays : o.vendorTotal || 0).toFixed(2)}</div>` : ''}
+                                    ` : `
+                                    <div class="fw-bold text-accent">RM ${Number(o.vendorTotal || 0).toFixed(2)}</div>
+                                    <div class="small text-muted">Vendor Earnings: <span class="text-success fw-bold">RM ${Number(o.vendorTotal || 0).toFixed(2)}</span></div>
+                                    ${o.paymentMethod === 'cash' ? `<div class="badge bg-warning text-dark mt-1"><i class="bi bi-cash-stack me-1"></i>Collect: RM ${Number(o.vendorTotal || 0).toFixed(2)}</div>` : ''}
+                                    `}
+                                </td>
                                 <td class="pe-4"><span class="badge ${badge}">${escapeHtml(o.status)}</span></td>
                             </tr>
                         `;

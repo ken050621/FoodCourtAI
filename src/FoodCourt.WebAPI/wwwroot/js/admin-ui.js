@@ -541,7 +541,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                                         <td class="fw-bold">#${escapeHtml(o.id)}</td>
                                         <td><span class="badge ${statusBadge}">${escapeHtml(o.status)}</span></td>
                                         <td>${escapeHtml(o.paymentStatus)}</td>
-                                        <td class="text-accent fw-bold">RM ${Number(o.total || 0).toFixed(2)}</td>
+                                        <td class="text-accent fw-bold">
+                                            RM ${Number(o.customerPaid !== undefined ? o.customerPaid : o.total || 0).toFixed(2)}
+                                            ${o.isMember ? '<span class="badge bg-warning text-dark ms-1" title="10% Member Discount" style="font-size:0.65rem">Member</span>' : ''}
+                                        </td>
                                         <td class="text-muted small">${escapeHtml(o.date)}</td>
                                     </tr>
                                 `;

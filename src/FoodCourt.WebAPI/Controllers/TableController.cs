@@ -64,11 +64,44 @@ namespace FoodCourt.WebAPI.Controllers
             });
         }
 
+        [HttpGet("validate/{tableNumber}")]
+        public async Task<IActionResult> ValidateTable(string tableNumber)
+        {
+            if (string.IsNullOrWhiteSpace(tableNumber))
+                return BadRequest(new { valid = false, message = "Table number is required." });
+
+            var trimmed = tableNumber.Trim();
+            var table = await _context.Tables.FirstOrDefaultAsync(t =>
+                (t.TableNumber.ToLower() == trimmed.ToLower() ||
+                 t.TableNumber.ToLower() == "table " + trimmed.ToLower()) &&
+                 t.TableNumber != "Takeaway");
+
+            if (table == null && int.TryParse(trimmed, out int num))
+            {
+                table = await _context.Tables.FirstOrDefaultAsync(t =>
+                    (t.TableNumber == num.ToString() || t.TableNumber == $"Table {num}") &&
+                    t.TableNumber != "Takeaway");
+            }
+
+            if (table == null)
+            {
+                return Ok(new { valid = false, exists = false, isActive = false, message = $"Table '{trimmed}' does not exist." });
+            }
+
+            if (!table.IsActive)
+            {
+                return Ok(new { valid = false, exists = true, isActive = false, message = $"Table '{table.TableNumber}' is currently inactive." });
+            }
+
+            return Ok(new { valid = true, exists = true, isActive = true, tableNumber = table.TableNumber, tableId = table.TableId });
+        }
+
         [Authorize(Roles = "Admin")]
         [HttpGet]
         public async Task<IActionResult> GetTables()
         {
             var tables = await _context.Tables
+                .Where(t => t.TableNumber != "Takeaway")
                 .Select(t => new {
                     id = t.TableId,
                     tableNumber = t.TableNumber,

@@ -40,8 +40,9 @@
                     <div class="text-muted small">Analyze daily transactions, monthly revenue, and top items</div>
                 </div>
                 <div class="text-end">
-                    <div class="text-muted small fw-bold text-uppercase">Today's Revenue</div>
+                    <div class="text-muted small fw-bold text-uppercase">Today's Gross Earnings</div>
                     <h2 class="m-0 fw-bold text-accent" id="totalRevenueDisplay">RM 0.00</h2>
+                    <div class="text-success small fw-semibold">100% Retained by Vendor</div>
                 </div>
             </div>
 
@@ -178,9 +179,9 @@
                 if (type === 'daily') {
                     data = await window.VendorApi.getDailyReport(sd, ed);
 
-                    thead.innerHTML = `<tr><th>Date</th><th>Total Orders</th><th class="text-end">Revenue</th></tr>`;
+                    thead.innerHTML = `<tr><th>Date</th><th>Total Orders</th><th class="text-end">Gross Earnings (100% Payout)</th><th class="text-end text-success">FC Absorbed Discount</th><th class="text-end">Customer Paid</th></tr>`;
                     if (!data || data.length === 0) {
-                        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
+                        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
                     } else {
                         data.forEach(row => {
                             const parts = row.date.split('-');
@@ -188,31 +189,35 @@
                             const formattedDate = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
                             labels.push(formattedDate);
-                            revenueData.push(row.revenue);
+                            revenueData.push(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue);
                             tbody.innerHTML += `<tr>
                                 <td>${formattedDate}</td>
                                 <td>${row.totalOrders}</td>
-                                <td class="text-end">RM ${row.revenue.toFixed(2)}</td>
+                                <td class="text-end fw-bold text-success">RM ${Number(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue).toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${Number(row.absorbedDiscount || 0).toFixed(2)}</td>
+                                <td class="text-end text-accent">RM ${Number(row.customerPaid !== undefined ? row.customerPaid : row.revenue).toFixed(2)}</td>
                             </tr>`;
                         });
                     }
                 } else if (type === 'monthly') {
                     data = await window.VendorApi.getMonthlyReport(sd, ed);
 
-                    thead.innerHTML = `<tr><th>Month</th><th>Total Orders</th><th class="text-end">Revenue</th></tr>`;
+                    thead.innerHTML = `<tr><th>Month</th><th>Total Orders</th><th class="text-end">Gross Earnings (100% Payout)</th><th class="text-end text-success">FC Absorbed Discount</th><th class="text-end">Customer Paid</th></tr>`;
                     if (!data || data.length === 0) {
-                        tbody.innerHTML = `<tr><td colspan="3" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
+                        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
                     } else {
                         data.forEach(row => {
                             const parts = row.month.split('-');
                             const formattedMonth = `${parts[1]} ${parts[0]}`;
 
                             labels.push(formattedMonth);
-                            revenueData.push(row.revenue);
+                            revenueData.push(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue);
                             tbody.innerHTML += `<tr>
                                 <td>${formattedMonth}</td>
                                 <td>${row.totalOrders}</td>
-                                <td class="text-end">RM ${row.revenue.toFixed(2)}</td>
+                                <td class="text-end fw-bold text-success">RM ${Number(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue).toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${Number(row.absorbedDiscount || 0).toFixed(2)}</td>
+                                <td class="text-end text-accent">RM ${Number(row.customerPaid !== undefined ? row.customerPaid : row.revenue).toFixed(2)}</td>
                             </tr>`;
                         });
                     }
@@ -247,7 +252,7 @@
                     const ctx = document.getElementById('revenueChart').getContext('2d');
 
                     const chartType = type === 'top-items' ? 'bar' : 'line';
-                    const label = type === 'top-items' ? 'Revenue by Item (RM)' : 'Revenue (RM)';
+                    const label = type === 'top-items' ? 'Revenue by Item (RM)' : 'Gross Earnings (RM)';
 
                     currentChart = new Chart(ctx, {
                         type: chartType,

@@ -90,6 +90,13 @@ namespace FoodCourt.WebAPI.Controllers
                     created = o.Order!.CreatedAt,
                     time = o.Order.CreatedAt.ToLocalTime().ToString("hh:mm tt"),
                     vendorTotal = o.VendorTotal,
+                    grossTotal = o.VendorTotal,
+                    isMember = o.Order.CustomerId != null,
+                    discountAmount = o.Order.CustomerId != null ? Math.Round(o.VendorTotal * 0.10m, 2) : 0m,
+                    customerPays = o.VendorTotal - (o.Order.CustomerId != null ? Math.Round(o.VendorTotal * 0.10m, 2) : 0m),
+                    vendorEarnings = o.VendorTotal,
+                    paymentMethod = o.Order.PaymentMethod ?? "online",
+                    paymentStatus = o.Order.PaymentStatus,
                     tableNumber = o.Order.Table != null ? o.Order.Table.TableNumber : "?",
                     items = o.OrderItems.Select(oi => new
                     {
@@ -149,7 +156,14 @@ namespace FoodCourt.WebAPI.Controllers
                     status = o.Status,
                     time = o.Order!.CreatedAt.ToLocalTime().ToString("hh:mm tt"),
                     tableNumber = o.Order.Table != null ? o.Order.Table.TableNumber : "?",
-                    vendorTotal = o.VendorTotal
+                    vendorTotal = o.VendorTotal,
+                    grossTotal = o.VendorTotal,
+                    isMember = o.Order.CustomerId != null,
+                    discountAmount = o.Order.CustomerId != null ? Math.Round(o.VendorTotal * 0.10m, 2) : 0m,
+                    customerPays = o.VendorTotal - (o.Order.CustomerId != null ? Math.Round(o.VendorTotal * 0.10m, 2) : 0m),
+                    vendorEarnings = o.VendorTotal,
+                    paymentMethod = o.Order.PaymentMethod ?? "online",
+                    paymentStatus = o.Order.PaymentStatus
                 })
                 .ToListAsync();
 
