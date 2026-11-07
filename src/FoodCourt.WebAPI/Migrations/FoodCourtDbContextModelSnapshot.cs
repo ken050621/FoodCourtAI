@@ -228,6 +228,39 @@ namespace FoodCourt.WebAPI.Migrations
                     b.ToTable("OrderItems");
                 });
 
+            modelBuilder.Entity("FoodCourt.WebAPI.Models.PasswordResetToken", b =>
+                {
+                    b.Property<int>("TokenId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("TokenId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("TokenId");
+
+                    b.HasIndex("TokenHash");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PasswordResetTokens");
+                });
+
             modelBuilder.Entity("FoodCourt.WebAPI.Models.SystemUser", b =>
                 {
                     b.Property<int>("UserId")
@@ -238,6 +271,9 @@ namespace FoodCourt.WebAPI.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -252,6 +288,9 @@ namespace FoodCourt.WebAPI.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("UserId");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
 
                     b.HasIndex("Username")
                         .IsUnique();
@@ -433,6 +472,17 @@ namespace FoodCourt.WebAPI.Migrations
                     b.Navigation("MenuItem");
 
                     b.Navigation("VendorOrder");
+                });
+
+            modelBuilder.Entity("FoodCourt.WebAPI.Models.PasswordResetToken", b =>
+                {
+                    b.HasOne("FoodCourt.WebAPI.Models.SystemUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FoodCourt.WebAPI.Models.Vendor", b =>

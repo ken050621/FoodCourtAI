@@ -110,45 +110,53 @@ Vendor Capabilities & Notes:
 3. REGISTERED CUSTOMER / MEMBER ACCOUNTS (8 Members)
 --------------------------------------------------------------------------------
 Access URL: http://localhost:5000/?table=T01
-Login Modal: Click "Member Login" in the header or access http://localhost:5000/customer/profile.html
+Login Modal: Click "Sign In / Join" in the header or access http://localhost:5000/customer/home.html
 Common Password for All Customers: demo
 
 Username : customer1
+Email    : customer1@example.com
 Password : demo
 Name     : John Doe
 Orders   : Order #01 (RM 31.05), Order #09 (RM 25.20)
 
 Username : customer2
+Email    : customer2@example.com
 Password : demo
 Name     : Jane Smith
 Orders   : Order #02 (RM 20.70), Order #10 (RM 31.95)
 
 Username : customer3
+Email    : customer3@example.com
 Password : demo
 Name     : Ahmad Faizal
 Orders   : Order #03 (RM 18.00), Order #11 (RM 26.55)
 
 Username : customer4
+Email    : customer4@example.com
 Password : demo
 Name     : Siti Nurhaliza
 Orders   : Order #04 (RM 27.90), Order #12 (RM 28.35)
 
 Username : customer5
+Email    : customer5@example.com
 Password : demo
 Name     : Tan Wei Keat
 Orders   : Order #05 (RM 33.75), Order #13 (RM 30.60)
 
 Username : customer6
+Email    : customer6@example.com
 Password : demo
 Name     : Priya Murugan
 Orders   : Order #06 (RM 22.95), Order #14 (RM 24.30)
 
 Username : customer7
+Email    : customer7@example.com
 Password : demo
 Name     : David Chong
 Orders   : Order #07 (RM 32.85), Order #15 (RM 27.90)
 
 Username : customer8
+Email    : customer8@example.com
 Password : demo
 Name     : Nurul Izzati
 Orders   : Order #08 (RM 34.65), Order #16 (RM 36.90)
@@ -158,6 +166,7 @@ Customer Capabilities & Notes:
 - Unified multi-vendor cart: customers can order from multiple stalls in one payment.
 - AI-Driven Recommendations: Smart cross-selling based on Apriori Association Rules and member order history.
 - Live Order Tracking: Real-time status tracker for each vendor stall in the order.
+- Customer Member Forgot Password: Click "Forgot Password?" in the Sign In modal, enter registered email (e.g. customer1@example.com), and follow the single-use reset link (expires in 30 minutes; saved to App_Data/SentEmails/ in local dev).
 
 --------------------------------------------------------------------------------
 4. GUEST DINING / ORDERING (No Login Required)
@@ -177,5 +186,4 @@ Access URL:
 Guest Capabilities & Notes:
 - Seamless dine-in ordering without registration.
 - Multi-stall cart, customizable modifiers, and checkout via FPX or cash at counter.
-- Existing historical guest transactions: Order #17, #18, #19, and #20.
 ================================================================================

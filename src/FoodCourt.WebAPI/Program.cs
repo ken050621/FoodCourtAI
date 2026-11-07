@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using FoodCourt.WebAPI.Data;
+using FoodCourt.WebAPI.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,7 +18,12 @@ builder.Services.AddControllers();
 // Configure ToyyibPay Options and Service
 builder.Services.Configure<FoodCourt.WebAPI.Options.ToyyibPayOptions>(
     builder.Configuration.GetSection(FoodCourt.WebAPI.Options.ToyyibPayOptions.SectionName));
-builder.Services.AddHttpClient<FoodCourt.WebAPI.Services.ToyyibPayService>();
+builder.Services.AddHttpClient<ToyyibPayService>();
+
+// Configure Email Settings and Service
+builder.Services.Configure<EmailSettings>(
+    builder.Configuration.GetSection("EmailSettings"));
+builder.Services.AddScoped<IEmailService, EmailService>();
 
 // Configure Cookie Authentication
 builder.Services.AddAuthentication("Cookies")

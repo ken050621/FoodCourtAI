@@ -880,3 +880,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 });
+
+// Password visibility toggle helper
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btnTogglePassword');
+    if (!btn) return;
+    const targetSel = btn.getAttribute('data-target');
+    const input = targetSel ? document.querySelector(targetSel) : null;
+    if (!input) return;
+    const isPassword = input.type === 'password';
+    input.type = isPassword ? 'text' : 'password';
+    const icon = btn.querySelector('i');
+    if (icon) {
+        icon.className = isPassword ? 'bi bi-eye-slash' : 'bi bi-eye';
+    }
+});

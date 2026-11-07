@@ -74,12 +74,22 @@
                                 <input type="text" class="form-control border-0 bg-light" id="authUsername" placeholder="Enter your username" required>
                             </div>
                         </div>
+                        <div class="mb-3 d-none" id="authEmailBlock">
+                            <label class="form-label text-muted small fw-bold">Email Address</label>
+                            <div class="input-group input-group-lg shadow-sm rounded-3 overflow-hidden">
+                                <span class="input-group-text bg-light border-0"><i class="bi bi-envelope text-muted"></i></span>
+                                <input type="email" class="form-control border-0 bg-light" id="authEmail" placeholder="Enter your email address">
+                            </div>
+                        </div>
                         <div class="mb-3">
-                            <label class="form-label text-muted small fw-bold">Password</label>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label text-muted small fw-bold mb-0">Password</label>
+                                <a href="javascript:void(0)" class="text-decoration-none small text-accent fw-bold" id="authForgotPasswordLink" onclick="showForgotPasswordView()">Forgot Password?</a>
+                            </div>
                             <div class="input-group input-group-lg shadow-sm rounded-3 overflow-hidden">
                                 <span class="input-group-text bg-light border-0"><i class="bi bi-lock text-muted"></i></span>
                                 <input type="password" class="form-control border-0 bg-light" id="authPassword" placeholder="Enter your password" required>
-                                <button type="button" class="btn bg-light border-0 text-muted btnTogglePassword" data-target="#authPassword" tabindex="-1"><i class="bi bi-eye"></i></button>
+                                <button type="button" class="btn bg-light border-0 text-muted btnTogglePassword" data-target="#authPassword" tabindex="-1" aria-label="Toggle password visibility"><i class="bi bi-eye"></i></button>
                             </div>
                             <div class="form-text text-muted small mt-2 d-none" id="authPasswordHelp"><i class="bi bi-info-circle me-1"></i>Minimum 6 characters.</div>
                         </div>
@@ -88,7 +98,7 @@
                             <div class="input-group input-group-lg shadow-sm rounded-3 overflow-hidden">
                                 <span class="input-group-text bg-light border-0"><i class="bi bi-shield-lock text-muted"></i></span>
                                 <input type="password" class="form-control border-0 bg-light" id="authConfirmPassword" placeholder="Confirm your password">
-                                <button type="button" class="btn bg-light border-0 text-muted btnTogglePassword" data-target="#authConfirmPassword" tabindex="-1"><i class="bi bi-eye"></i></button>
+                                <button type="button" class="btn bg-light border-0 text-muted btnTogglePassword" data-target="#authConfirmPassword" tabindex="-1" aria-label="Toggle password visibility"><i class="bi bi-eye"></i></button>
                             </div>
                             <div class="form-text text-danger mt-1 d-none fw-bold" id="authPasswordMismatch"><i class="bi bi-exclamation-triangle me-1"></i>Passwords do not match.</div>
                         </div>
@@ -97,6 +107,33 @@
                             <a href="#" class="text-decoration-none text-muted" id="authToggleMode" onclick="toggleAuthMode()">Don't have an account? <strong class="text-accent">Join Now</strong></a>
                         </div>
                     </form>
+
+                    <!-- Forgot Password Section -->
+                    <div id="forgotPasswordView" class="d-none">
+                        <div class="text-center mb-3">
+                            <div class="d-inline-flex align-items-center justify-content-center bg-warning bg-opacity-10 text-warning rounded-circle mb-2" style="width: 52px; height: 52px;">
+                                <i class="bi bi-key-fill fs-3"></i>
+                            </div>
+                            <h5 class="fw-bold mb-1">Forgot Password?</h5>
+                            <p class="text-muted small mb-0">Enter your registered email address and we will send you a secure link to reset your password.</p>
+                        </div>
+
+                        <div id="forgotAlert" class="alert d-none py-2 small rounded-3" role="alert"></div>
+
+                        <form id="forgotPasswordForm">
+                            <div class="mb-3">
+                                <label class="form-label text-muted small fw-bold">Registered Email</label>
+                                <div class="input-group input-group-lg shadow-sm rounded-3 overflow-hidden">
+                                    <span class="input-group-text bg-light border-0"><i class="bi bi-envelope text-muted"></i></span>
+                                    <input type="email" class="form-control border-0 bg-light" id="forgotEmail" placeholder="e.g. customer1@example.com" required>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-pos btn-pos-primary w-100 py-3 fw-bold rounded-3 shadow-sm fs-5 mb-3" id="btnForgotSubmit" style="background-color: #0f766e !important; color: #ffffff !important; border: 1px solid #0f766e !important;">Send Reset Link</button>
+                            <div class="text-center small">
+                                <a href="javascript:void(0)" class="text-decoration-none text-muted" onclick="showSignInView()"><i class="bi bi-arrow-left me-1"></i> Back to <strong class="text-accent">Sign In</strong></a>
+                            </div>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
@@ -139,35 +176,79 @@
             }
         }
 
-        function showAuthModal() {
-            document.getElementById('authError').classList.add('d-none');
-            const authModal = new bootstrap.Modal(document.getElementById('authModal'));
-            authModal.show();
+        function showForgotPasswordView() {
+            document.getElementById('authForm')?.classList.add('d-none');
+            document.getElementById('authPromoBanner')?.classList.add('d-none');
+            document.getElementById('authSubtitle')?.classList.add('d-none');
+            document.getElementById('authError')?.classList.add('d-none');
+            const forgotAlert = document.getElementById('forgotAlert');
+            if (forgotAlert) forgotAlert.classList.add('d-none');
+            const forgotEmail = document.getElementById('forgotEmail');
+            if (forgotEmail) forgotEmail.value = '';
+            document.getElementById('authModalTitle').textContent = 'Forgot Password';
+            document.getElementById('forgotPasswordView')?.classList.remove('d-none');
         }
 
-        function toggleAuthMode() {
-            isAuthRegisterMode = !isAuthRegisterMode;
+        function showSignInView() {
+            document.getElementById('forgotPasswordView')?.classList.add('d-none');
+            document.getElementById('authForm')?.classList.remove('d-none');
+            setAuthMode(false);
+        }
+
+        function setAuthMode(registerMode) {
+            isAuthRegisterMode = !!registerMode;
+            document.getElementById('forgotPasswordView')?.classList.add('d-none');
+            document.getElementById('authForm')?.classList.remove('d-none');
             document.getElementById('authModalTitle').textContent = isAuthRegisterMode ? 'Join FoodCourt Member' : 'Sign In';
             document.getElementById('btnAuthSubmit').textContent = isAuthRegisterMode ? 'Join Now' : 'Sign In';
-            document.getElementById('authToggleMode').innerHTML = isAuthRegisterMode ? 'Already a member? <strong class="text-accent">Sign In</strong>' : 'Don\'t have an account? <strong class="text-accent">Join Now</strong>';
+            document.getElementById('authToggleMode').innerHTML = isAuthRegisterMode ? 'Already a member? <strong class="text-accent">Sign In</strong>' : 'Don't have an account? <strong class="text-accent">Join Now</strong>';
             
             const dNone = 'd-none';
-            const elementsToToggle = ['authSubtitle', 'authPromoBanner', 'authConfirmPasswordBlock', 'authPasswordHelp'];
+            const elementsToToggle = ['authSubtitle', 'authPromoBanner', 'authEmailBlock', 'authConfirmPasswordBlock', 'authPasswordHelp'];
             
             elementsToToggle.forEach(id => {
                 const el = document.getElementById(id);
-                if (isAuthRegisterMode) {
-                    el.classList.remove(dNone);
-                } else {
-                    el.classList.add(dNone);
+                if (el) {
+                    if (isAuthRegisterMode) {
+                        el.classList.remove(dNone);
+                    } else {
+                        el.classList.add(dNone);
+                    }
                 }
             });
+
+            const forgotLink = document.getElementById('authForgotPasswordLink');
+            if (forgotLink) {
+                if (isAuthRegisterMode) forgotLink.classList.add(dNone);
+                else forgotLink.classList.remove(dNone);
+            }
 
             document.getElementById('authError').classList.add(dNone);
             document.getElementById('authPasswordMismatch').classList.add(dNone);
             if (!isAuthRegisterMode) {
                 document.getElementById('authConfirmPassword').value = '';
+                const emailInput = document.getElementById('authEmail');
+                if (emailInput) emailInput.value = '';
             }
+        }
+
+        function showAuthModal() {
+            document.getElementById('authError').classList.add('d-none');
+            // Ensure password fields are hidden by default
+            ['#authPassword', '#authConfirmPassword'].forEach(sel => {
+                const el = document.querySelector(sel);
+                if (el) el.type = 'password';
+            });
+            document.querySelectorAll('#authModal .btnTogglePassword i').forEach(icon => {
+                icon.className = 'bi bi-eye';
+            });
+            setAuthMode(false);
+            const authModal = new bootstrap.Modal(document.getElementById('authModal'));
+            authModal.show();
+        }
+
+        function toggleAuthMode() {
+            setAuthMode(!isAuthRegisterMode);
         }
 
         document.getElementById('authForm')?.addEventListener('submit', async (e) => {
@@ -183,6 +264,12 @@
 
             try {
                 if (isAuthRegisterMode) {
+                    const email = document.getElementById('authEmail').value.trim();
+                    if (!email) {
+                        err.textContent = "Email is required.";
+                        err.classList.remove('d-none');
+                        return;
+                    }
                     if (p !== pConfirm) {
                         pwdMatch.classList.remove('d-none');
                         return;
@@ -192,10 +279,10 @@
                         err.classList.remove('d-none');
                         return;
                     }
-                    await CustomerApi.register(u, p);
+                    await CustomerApi.register(u, email, p);
+                } else {
+                    await CustomerApi.login(u, p);
                 }
-                
-                await CustomerApi.login(u, p);
                 
                 // Close modal
                 const modalEl = document.getElementById('authModal');
@@ -209,6 +296,34 @@
             } catch (error) {
                 err.textContent = error.message;
                 err.classList.remove('d-none');
+            }
+        });
+
+        document.getElementById('forgotPasswordForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('forgotEmail').value.trim();
+            const alertEl = document.getElementById('forgotAlert');
+            const submitBtn = document.getElementById('btnForgotSubmit');
+            alertEl.classList.add('d-none');
+            
+            if (!email) return;
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Sending...';
+
+            try {
+                await CustomerApi.forgotPassword(email);
+                alertEl.className = 'alert alert-success py-2 small rounded-3';
+                alertEl.innerHTML = '<i class="bi bi-check-circle me-1"></i> If an account with that email address exists, a password reset link has been sent.';
+                alertEl.classList.remove('d-none');
+                document.getElementById('forgotEmail').value = '';
+            } catch (error) {
+                alertEl.className = 'alert alert-info py-2 small rounded-3';
+                alertEl.innerHTML = '<i class="bi bi-info-circle me-1"></i> If an account with that email address exists, a password reset link has been sent.';
+                alertEl.classList.remove('d-none');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Send Reset Link';
             }
         });
 

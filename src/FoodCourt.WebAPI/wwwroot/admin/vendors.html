@@ -128,13 +128,19 @@
                         
                         <div class="mb-3">
                             <label class="form-label text-muted small fw-bold">Password <span class="text-danger" id="pwdAsterisk">*</span></label>
-                            <input type="password" class="form-control" id="vendorPassword" autocomplete="new-password">
+                            <div class="input-group">
+                                <input type="password" class="form-control" id="vendorPassword" autocomplete="new-password">
+                                <button type="button" class="btn btn-outline-secondary btnTogglePassword" data-target="#vendorPassword" tabindex="-1" aria-label="Toggle password visibility"><i class="bi bi-eye"></i></button>
+                            </div>
                             <div class="form-text" id="passwordHelp">Minimum 6 characters.</div>
                         </div>
 
                         <div class="mb-3" id="confirmPasswordGroup">
                             <label class="form-label text-muted small fw-bold">Confirm Password <span class="text-danger">*</span></label>
-                            <input type="password" class="form-control" id="confirmVendorPassword" autocomplete="new-password">
+                            <div class="input-group">
+                                <input type="password" class="form-control" id="confirmVendorPassword" autocomplete="new-password">
+                                <button type="button" class="btn btn-outline-secondary btnTogglePassword" data-target="#confirmVendorPassword" tabindex="-1" aria-label="Toggle password visibility"><i class="bi bi-eye"></i></button>
+                            </div>
                         </div>
 
                         <div class="form-check form-switch mt-4">
@@ -294,6 +300,15 @@
             
             document.getElementById("pwdAsterisk").style.display = "inline";
             document.getElementById("confirmPasswordGroup").style.display = "block";
+
+            // Ensure password fields are hidden by default
+            ['#vendorPassword', '#confirmVendorPassword'].forEach(sel => {
+                const el = document.querySelector(sel);
+                if (el) el.type = 'password';
+            });
+            document.querySelectorAll('#vendorModal .btnTogglePassword i').forEach(icon => {
+                icon.className = 'bi bi-eye';
+            });
             document.getElementById("passwordHelp").textContent = "Minimum 6 characters. Must contain letters and numbers.";
             
             document.getElementById("vendorIsActive").checked = true;
@@ -319,6 +334,15 @@
             
             document.getElementById("pwdAsterisk").style.display = "none";
             document.getElementById("confirmPasswordGroup").style.display = "none";
+
+            // Ensure password fields are hidden by default
+            ['#vendorPassword', '#confirmVendorPassword'].forEach(sel => {
+                const el = document.querySelector(sel);
+                if (el) el.type = 'password';
+            });
+            document.querySelectorAll('#vendorModal .btnTogglePassword i').forEach(icon => {
+                icon.className = 'bi bi-eye';
+            });
             document.getElementById("passwordHelp").textContent = "Leave blank to keep existing password.";
             
             document.getElementById("vendorIsActive").checked = v.isActive;

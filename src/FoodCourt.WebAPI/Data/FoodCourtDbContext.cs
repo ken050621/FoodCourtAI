@@ -19,6 +19,7 @@ namespace FoodCourt.WebAPI.Data
         public DbSet<ModifierSection> ModifierSections { get; set; }
         public DbSet<ModifierOption> ModifierOptions { get; set; }
         public DbSet<AssociationRule> AssociationRules { get; set; }
+        public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -30,6 +31,20 @@ namespace FoodCourt.WebAPI.Data
             modelBuilder.Entity<SystemUser>()
                 .HasIndex(u => u.Username)
                 .IsUnique();
+            modelBuilder.Entity<SystemUser>()
+                .HasIndex(u => u.Email)
+                .IsUnique();
+
+            // PasswordResetToken constraints
+            modelBuilder.Entity<PasswordResetToken>(entity =>
+            {
+                entity.HasKey(t => t.TokenId);
+                entity.HasIndex(t => t.TokenHash);
+                entity.HasOne(t => t.User)
+                      .WithMany()
+                      .HasForeignKey(t => t.UserId)
+                      .OnDelete(DeleteBehavior.Cascade);
+            });
 
             // 1-to-1 SystemUser to Vendor
             modelBuilder.Entity<Vendor>()

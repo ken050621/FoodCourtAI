@@ -83,13 +83,31 @@ const CustomerApi = {
         if (!res.ok) throw new Error((await res.json()).message || 'Login failed');
         return await res.json();
     },
-    register: async function(username, password) {
+    register: async function(username, email, password) {
         const res = await fetch('/api/auth/register-customer', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, password })
+            body: JSON.stringify({ username, email, password })
         });
         if (!res.ok) throw new Error((await res.json()).message || 'Registration failed');
+        return await res.json();
+    },
+    forgotPassword: async function(email) {
+        const res = await fetch('/api/auth/forgot-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email })
+        });
+        if (!res.ok) throw new Error((await res.json()).message || 'Failed to process forgot password request');
+        return await res.json();
+    },
+    resetPassword: async function(token, newPassword) {
+        const res = await fetch('/api/auth/reset-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, newPassword })
+        });
+        if (!res.ok) throw new Error((await res.json()).message || 'Failed to reset password');
         return await res.json();
     },
     logout: async function() {

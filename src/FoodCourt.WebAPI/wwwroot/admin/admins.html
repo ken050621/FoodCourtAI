@@ -128,7 +128,7 @@
                             <label class="form-label text-muted small fw-bold">Password <span class="text-danger" id="pwdAsterisk">*</span></label>
                             <div class="input-group">
                                 <input type="password" class="form-control" id="adminPassword" autocomplete="new-password">
-                                <button type="button" class="btn btn-outline-secondary btnTogglePassword" data-target="#adminPassword" tabindex="-1"><i class="bi bi-eye"></i></button>
+                                <button type="button" class="btn btn-outline-secondary btnTogglePassword" data-target="#adminPassword" tabindex="-1" aria-label="Toggle password visibility"><i class="bi bi-eye"></i></button>
                             </div>
                             <div class="form-text" id="passwordHelp">Minimum 6 characters.</div>
                         </div>
@@ -137,7 +137,7 @@
                             <label class="form-label text-muted small fw-bold">Confirm Password <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <input type="password" class="form-control" id="confirmAdminPassword" autocomplete="new-password">
-                                <button type="button" class="btn btn-outline-secondary btnTogglePassword" data-target="#confirmAdminPassword" tabindex="-1"><i class="bi bi-eye"></i></button>
+                                <button type="button" class="btn btn-outline-secondary btnTogglePassword" data-target="#confirmAdminPassword" tabindex="-1" aria-label="Toggle password visibility"><i class="bi bi-eye"></i></button>
                             </div>
                         </div>
 
@@ -299,6 +299,15 @@
             
             const confirmGroup = document.getElementById("confirmPasswordGroup");
             if(confirmGroup) confirmGroup.style.display = 'block';
+
+            // Ensure password fields are hidden by default
+            ['#adminPassword', '#confirmAdminPassword'].forEach(sel => {
+                const el = document.querySelector(sel);
+                if (el) el.type = 'password';
+            });
+            document.querySelectorAll('#adminModal .btnTogglePassword i').forEach(icon => {
+                icon.className = 'bi bi-eye';
+            });
             
             if (!adminModalInstance) {
                 adminModalInstance = new bootstrap.Modal(document.getElementById('adminModal'));
@@ -334,6 +343,15 @@
             
             const confirmGroup = document.getElementById("confirmPasswordGroup");
             if(confirmGroup) confirmGroup.style.display = 'none';
+
+            // Ensure password fields are hidden by default
+            ['#adminPassword', '#confirmAdminPassword'].forEach(sel => {
+                const el = document.querySelector(sel);
+                if (el) el.type = 'password';
+            });
+            document.querySelectorAll('#adminModal .btnTogglePassword i').forEach(icon => {
+                icon.className = 'bi bi-eye';
+            });
             
             // Force white background in case browser autofill or inherited CSS dims it
             const pwdInput = document.getElementById("adminPassword");
