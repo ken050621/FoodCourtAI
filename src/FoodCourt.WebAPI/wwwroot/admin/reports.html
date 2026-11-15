@@ -289,7 +289,25 @@
                 await generateReport();
             });
 
-            document.getElementById("reportType").addEventListener("change", async () => {
+            document.getElementById("reportType").addEventListener("change", async (e) => {
+                const val = e.target.value;
+                const now = new Date();
+                if (val === 'daily' || val === 'vendor-performance' || val === 'top-items') {
+                    const thirtyDaysAgo = new Date();
+                    thirtyDaysAgo.setDate(now.getDate() - 30);
+                    document.getElementById("startDate").value = formatDate(thirtyDaysAgo);
+                    document.getElementById("endDate").value = formatDate(now);
+                } else if (val === 'monthly') {
+                    const startOfYear = new Date(now.getFullYear(), 0, 1);
+                    const endOfYear = new Date(now.getFullYear(), 11, 31);
+                    document.getElementById("startDate").value = formatDate(startOfYear);
+                    document.getElementById("endDate").value = formatDate(endOfYear);
+                } else if (val === 'yearly') {
+                    const startOfFiveYears = new Date(now.getFullYear() - 4, 0, 1);
+                    const endOfYear = new Date(now.getFullYear(), 11, 31);
+                    document.getElementById("startDate").value = formatDate(startOfFiveYears);
+                    document.getElementById("endDate").value = formatDate(endOfYear);
+                }
                 await generateReport();
             });
             
@@ -464,7 +482,7 @@
                                 x: {
                                     type: 'category',
                                     ticks: {
-                                        autoSkip: false,
+                                        autoSkip: labels.length > 20,
                                         maxRotation: 45,
                                         minRotation: labels.length > 5 ? 25 : 0
                                     },

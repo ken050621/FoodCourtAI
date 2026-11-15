@@ -57,6 +57,7 @@
                                     <select class="form-select" id="reportType">
                                         <option value="daily">Daily Transaction Report</option>
                                         <option value="monthly">Monthly Sales Report</option>
+                                        <option value="yearly">Yearly Sales Report</option>
                                         <option value="top-items">Top Selling Items</option>
                                     </select>
                                 </div>
@@ -120,7 +121,8 @@
 
             // Set default dates using local calendar date YYYY-MM-DD
             const today = new Date();
-            const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+            const thirtyDaysAgo = new Date();
+            thirtyDaysAgo.setDate(today.getDate() - 30);
 
             const formatDate = (d) => {
                 const year = d.getFullYear();
@@ -129,8 +131,31 @@
                 return `${year}-${month}-${day}`;
             };
 
-            document.getElementById("startDate").value = formatDate(firstDayOfMonth);
+            document.getElementById("startDate").value = formatDate(thirtyDaysAgo);
             document.getElementById("endDate").value = formatDate(today);
+
+            // Automatically adapt dates when report type changes
+            document.getElementById("reportType").addEventListener("change", async (e) => {
+                const val = e.target.value;
+                const now = new Date();
+                if (val === 'daily' || val === 'top-items') {
+                    const thirtyAgo = new Date();
+                    thirtyAgo.setDate(now.getDate() - 30);
+                    document.getElementById("startDate").value = formatDate(thirtyAgo);
+                    document.getElementById("endDate").value = formatDate(now);
+                } else if (val === 'monthly') {
+                    const startOfYear = new Date(now.getFullYear(), 0, 1);
+                    const endOfYear = new Date(now.getFullYear(), 11, 31);
+                    document.getElementById("startDate").value = formatDate(startOfYear);
+                    document.getElementById("endDate").value = formatDate(endOfYear);
+                } else if (val === 'yearly') {
+                    const startOfFiveYears = new Date(now.getFullYear() - 4, 0, 1);
+                    const endOfYear = new Date(now.getFullYear(), 11, 31);
+                    document.getElementById("startDate").value = formatDate(startOfFiveYears);
+                    document.getElementById("endDate").value = formatDate(endOfYear);
+                }
+                await generateReport();
+            });
 
             // Auto-load report
             await generateReport();
@@ -186,7 +211,7 @@
                         data.forEach(row => {
                             const parts = row.date.split('-');
                             const d = new Date(parts[0], parts[1]-1, parts[2]);
-                            const formattedDate = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+                            const formattedDate = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
                             labels.push(formattedDate);
                             revenueData.push(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue);
@@ -214,6 +239,25 @@
                             revenueData.push(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue);
                             tbody.innerHTML += `<tr>
                                 <td>${formattedMonth}</td>
+                                <td>${row.totalOrders}</td>
+                                <td class="text-end fw-bold text-success">RM ${Number(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue).toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${Number(row.absorbedDiscount || 0).toFixed(2)}</td>
+                                <td class="text-end text-accent">RM ${Number(row.customerPaid !== undefined ? row.customerPaid : row.revenue).toFixed(2)}</td>
+                            </tr>`;
+                        });
+                    }
+                } else if (type === 'yearly') {
+                    data = await window.VendorApi.getYearlyReport(sd, ed);
+
+                    thead.innerHTML = `<tr><th>Year</th><th>Total Orders</th><th class="text-end">Gross Earnings (100% Payout)</th><th class="text-end text-success">FC Absorbed Discount</th><th class="text-end">Customer Paid</th></tr>`;
+                    if (!data || data.length === 0) {
+                        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
+                    } else {
+                        data.forEach(row => {
+                            labels.push(row.year);
+                            revenueData.push(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue);
+                            tbody.innerHTML += `<tr>
+                                <td>${escapeHtml(row.year)}</td>
                                 <td>${row.totalOrders}</td>
                                 <td class="text-end fw-bold text-success">RM ${Number(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue).toFixed(2)}</td>
                                 <td class="text-end text-success">RM ${Number(row.absorbedDiscount || 0).toFixed(2)}</td>
@@ -251,29 +295,50 @@
                     chartContainer.classList.remove("d-none");
                     const ctx = document.getElementById('revenueChart').getContext('2d');
 
-                    const chartType = type === 'top-items' ? 'bar' : 'line';
-                    const label = type === 'top-items' ? 'Revenue by Item (RM)' : 'Gross Earnings (RM)';
+                    const isTopItems = (type === 'top-items');
+                    const label = isTopItems ? 'Quantity Sold' : 'Gross Earnings (RM)';
 
                     currentChart = new Chart(ctx, {
-                        type: chartType,
+                        type: 'bar',
                         data: {
                             labels: labels,
                             datasets: [{
                                 label: label,
                                 data: revenueData,
-                                backgroundColor: 'rgba(54, 162, 235, 0.2)',
-                                borderColor: 'rgba(54, 162, 235, 1)',
-                                borderWidth: 2,
-                                tension: 0.1,
-                                fill: true
+                                backgroundColor: isTopItems ? 'rgba(46, 204, 113, 0.6)' : 'rgba(54, 162, 235, 0.6)',
+                                borderColor: isTopItems ? 'rgba(39, 174, 96, 1)' : 'rgba(41, 128, 185, 1)',
+                                borderWidth: 1,
+                                borderRadius: 4,
+                                maxBarThickness: 50
                             }]
                         },
                         options: {
                             responsive: true,
                             maintainAspectRatio: false,
                             scales: {
+                                x: {
+                                    type: 'category',
+                                    ticks: {
+                                        autoSkip: labels.length > 20,
+                                        maxRotation: 45,
+                                        minRotation: labels.length > 5 ? 25 : 0
+                                    },
+                                    grid: {
+                                        display: false
+                                    }
+                                },
                                 y: {
-                                    beginAtZero: true
+                                    beginAtZero: true,
+                                    ticks: {
+                                        callback: function(value) {
+                                            return isTopItems ? value : ('RM ' + Number(value).toFixed(2));
+                                        }
+                                    }
+                                }
+                            },
+                            plugins: {
+                                legend: {
+                                    display: false
                                 }
                             }
                         }

@@ -122,6 +122,11 @@ const VendorApi = {
         if (!resp.ok) throw new Error(await resp.text().then(t => { try { return JSON.parse(t).message; } catch { return 'Failed to fetch report'; } }));
         return await resp.json();
     },
+    getYearlyReport: async function(startDate, endDate) {
+        const resp = await fetch(`/api/vendor/reports/yearly?startDate=${startDate}&endDate=${endDate}`, { cache: 'no-store' });
+        if (!resp.ok) throw new Error(await resp.text().then(t => { try { return JSON.parse(t).message; } catch { return 'Failed to fetch report'; } }));
+        return await resp.json();
+    },
     getTopItemsReport: async function(startDate, endDate) {
         const resp = await fetch(`/api/vendor/reports/top-items?startDate=${startDate}&endDate=${endDate}`, { cache: 'no-store' });
         if (!resp.ok) throw new Error(await resp.text().then(t => { try { return JSON.parse(t).message; } catch { return 'Failed to fetch report'; } }));

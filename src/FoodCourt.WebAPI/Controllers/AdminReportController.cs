@@ -18,36 +18,39 @@ namespace FoodCourt.WebAPI.Controllers
             _context = context;
         }
 
-        private static (DateTime start, DateTime end) ParseDateRange(DateTime? startDate, DateTime? endDate, int defaultDays = 30)
+        private static (DateTime startUtc, DateTime endUtc, DateTime startLocal, DateTime endLocal) ParseDateRange(DateTime? startDate, DateTime? endDate, int defaultDays = 30)
         {
             // Malaysia timezone is UTC+8
             var nowMyt = DateTime.UtcNow.AddHours(8);
             var todayMyt = nowMyt.Date;
 
-            DateTime start;
-            DateTime end;
+            DateTime startLocal;
+            DateTime endLocal;
 
             if (startDate.HasValue)
             {
-                start = DateTime.SpecifyKind(startDate.Value.Date, DateTimeKind.Utc).AddHours(-8);
+                startLocal = startDate.Value.Date;
             }
             else
             {
-                start = DateTime.SpecifyKind(todayMyt.AddDays(-defaultDays), DateTimeKind.Utc).AddHours(-8);
+                startLocal = defaultDays == 365 
+                    ? new DateTime(todayMyt.Year, 1, 1) 
+                    : (defaultDays >= 365 * 4 ? new DateTime(todayMyt.Year - 4, 1, 1) : todayMyt.AddDays(-defaultDays));
             }
 
             if (endDate.HasValue)
             {
-                // Include the entire end day through 23:59:59.999 MYT (start of next day MYT in UTC)
-                end = DateTime.SpecifyKind(endDate.Value.Date.AddDays(1), DateTimeKind.Utc).AddHours(-8);
+                endLocal = endDate.Value.Date;
             }
             else
             {
-                // Through end of today in Malaysia time
-                end = DateTime.SpecifyKind(todayMyt.AddDays(1), DateTimeKind.Utc).AddHours(-8);
+                endLocal = defaultDays >= 365 ? new DateTime(todayMyt.Year, 12, 31) : todayMyt;
             }
 
-            return (start, end);
+            var startUtc = DateTime.SpecifyKind(startLocal, DateTimeKind.Utc).AddHours(-8);
+            var endUtc = DateTime.SpecifyKind(endLocal.AddDays(1), DateTimeKind.Utc).AddHours(-8);
+
+            return (startUtc, endUtc, startLocal, endLocal);
         }
 
         [HttpGet("daily")]
@@ -58,31 +61,48 @@ namespace FoodCourt.WebAPI.Controllers
                 return BadRequest(new { message = "Start date must be earlier than or equal to end date." });
             }
 
-            var (start, end) = ParseDateRange(startDate, endDate, 30);
+            var (startUtc, endUtc, startLocal, endLocal) = ParseDateRange(startDate, endDate, 30);
 
             var orders = await _context.Orders
                 .Include(o => o.VendorOrders)
-                .Where(o => (o.PaymentStatus == "Paid" || (o.PaymentMethod == "cash" && o.PaymentStatus != "Cancelled")) && o.CreatedAt >= start && o.CreatedAt < end)
+                .Where(o => (o.PaymentStatus == "Paid" || (o.PaymentMethod == "cash" && o.PaymentStatus != "Cancelled")) && o.CreatedAt >= startUtc && o.CreatedAt < endUtc)
                 .ToListAsync();
 
-            var dailyData = orders
-                .GroupBy(o => o.CreatedAt.Date)
-                .OrderBy(g => g.Key)
-                .Select(g => {
-                    var netRevenue = g.Sum(o => o.TotalAmount);
-                    var grossSales = g.Sum(o => o.VendorOrders.Sum(vo => vo.VendorTotal));
-                    var absorbedDiscount = g.Where(o => o.CustomerId != null).Sum(o => Math.Round(o.VendorOrders.Sum(vo => vo.VendorTotal) * 0.10m, 2));
-                    return new
+            var ordersByLocalDate = orders
+                .GroupBy(o => o.CreatedAt.AddHours(8).Date)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var dailyData = new List<object>();
+            for (var d = startLocal; d <= endLocal; d = d.AddDays(1))
+            {
+                if (ordersByLocalDate.TryGetValue(d, out var group))
+                {
+                    var netRevenue = group.Sum(o => o.TotalAmount);
+                    var grossSales = group.Sum(o => o.VendorOrders.Sum(vo => vo.VendorTotal));
+                    var absorbedDiscount = group.Where(o => o.CustomerId != null).Sum(o => Math.Round(o.VendorOrders.Sum(vo => vo.VendorTotal) * 0.10m, 2));
+                    dailyData.Add(new
                     {
-                        Date = g.Key.ToString("yyyy-MM-dd"),
-                        TotalOrders = g.Count(),
+                        Date = d.ToString("yyyy-MM-dd"),
+                        TotalOrders = group.Count,
                         Revenue = netRevenue,
                         NetRevenue = netRevenue,
                         GrossSales = grossSales,
                         AbsorbedDiscount = absorbedDiscount
-                    };
-                })
-                .ToList();
+                    });
+                }
+                else
+                {
+                    dailyData.Add(new
+                    {
+                        Date = d.ToString("yyyy-MM-dd"),
+                        TotalOrders = 0,
+                        Revenue = 0m,
+                        NetRevenue = 0m,
+                        GrossSales = 0m,
+                        AbsorbedDiscount = 0m
+                    });
+                }
+            }
 
             return Ok(dailyData);
         }
@@ -95,31 +115,57 @@ namespace FoodCourt.WebAPI.Controllers
                 return BadRequest(new { message = "Start date must be earlier than or equal to end date." });
             }
 
-            var (start, end) = ParseDateRange(startDate, endDate, 365);
+            var (startUtc, endUtc, startLocal, endLocal) = ParseDateRange(startDate, endDate, 365);
 
             var orders = await _context.Orders
                 .Include(o => o.VendorOrders)
-                .Where(o => (o.PaymentStatus == "Paid" || (o.PaymentMethod == "cash" && o.PaymentStatus != "Cancelled")) && o.CreatedAt >= start && o.CreatedAt < end)
+                .Where(o => (o.PaymentStatus == "Paid" || (o.PaymentMethod == "cash" && o.PaymentStatus != "Cancelled")) && o.CreatedAt >= startUtc && o.CreatedAt < endUtc)
                 .ToListAsync();
 
-            var monthlyData = orders
-                .GroupBy(o => new { o.CreatedAt.Year, o.CreatedAt.Month })
-                .OrderBy(g => g.Key.Year).ThenBy(g => g.Key.Month)
-                .Select(g => {
-                    var netRevenue = g.Sum(o => o.TotalAmount);
-                    var grossSales = g.Sum(o => o.VendorOrders.Sum(vo => vo.VendorTotal));
-                    var absorbedDiscount = g.Where(o => o.CustomerId != null).Sum(o => Math.Round(o.VendorOrders.Sum(vo => vo.VendorTotal) * 0.10m, 2));
-                    return new
+            var ordersByLocalMonth = orders
+                .GroupBy(o => {
+                    var local = o.CreatedAt.AddHours(8);
+                    return (local.Year, local.Month);
+                })
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var monthlyData = new List<object>();
+            var curMonth = new DateTime(startLocal.Year, startLocal.Month, 1);
+            var endMonthLimit = new DateTime(endLocal.Year, endLocal.Month, 1);
+
+            while (curMonth <= endMonthLimit)
+            {
+                var key = (curMonth.Year, curMonth.Month);
+                if (ordersByLocalMonth.TryGetValue(key, out var group))
+                {
+                    var netRevenue = group.Sum(o => o.TotalAmount);
+                    var grossSales = group.Sum(o => o.VendorOrders.Sum(vo => vo.VendorTotal));
+                    var absorbedDiscount = group.Where(o => o.CustomerId != null).Sum(o => Math.Round(o.VendorOrders.Sum(vo => vo.VendorTotal) * 0.10m, 2));
+                    monthlyData.Add(new
                     {
-                        Month = new DateTime(g.Key.Year, g.Key.Month, 1).ToString("yyyy-MMM"),
-                        TotalOrders = g.Count(),
+                        Month = curMonth.ToString("yyyy-MMM"),
+                        TotalOrders = group.Count,
                         Revenue = netRevenue,
                         NetRevenue = netRevenue,
                         GrossSales = grossSales,
                         AbsorbedDiscount = absorbedDiscount
-                    };
-                })
-                .ToList();
+                    });
+                }
+                else
+                {
+                    monthlyData.Add(new
+                    {
+                        Month = curMonth.ToString("yyyy-MMM"),
+                        TotalOrders = 0,
+                        Revenue = 0m,
+                        NetRevenue = 0m,
+                        GrossSales = 0m,
+                        AbsorbedDiscount = 0m
+                    });
+                }
+
+                curMonth = curMonth.AddMonths(1);
+            }
 
             return Ok(monthlyData);
         }
@@ -132,31 +178,48 @@ namespace FoodCourt.WebAPI.Controllers
                 return BadRequest(new { message = "Start date must be earlier than or equal to end date." });
             }
 
-            var (start, end) = ParseDateRange(startDate, endDate, 365 * 5);
+            var (startUtc, endUtc, startLocal, endLocal) = ParseDateRange(startDate, endDate, 365 * 5);
 
             var orders = await _context.Orders
                 .Include(o => o.VendorOrders)
-                .Where(o => (o.PaymentStatus == "Paid" || (o.PaymentMethod == "cash" && o.PaymentStatus != "Cancelled")) && o.CreatedAt >= start && o.CreatedAt < end)
+                .Where(o => (o.PaymentStatus == "Paid" || (o.PaymentMethod == "cash" && o.PaymentStatus != "Cancelled")) && o.CreatedAt >= startUtc && o.CreatedAt < endUtc)
                 .ToListAsync();
 
-            var yearlyData = orders
-                .GroupBy(o => o.CreatedAt.Year)
-                .OrderBy(g => g.Key)
-                .Select(g => {
-                    var netRevenue = g.Sum(o => o.TotalAmount);
-                    var grossSales = g.Sum(o => o.VendorOrders.Sum(vo => vo.VendorTotal));
-                    var absorbedDiscount = g.Where(o => o.CustomerId != null).Sum(o => Math.Round(o.VendorOrders.Sum(vo => vo.VendorTotal) * 0.10m, 2));
-                    return new
+            var ordersByLocalYear = orders
+                .GroupBy(o => o.CreatedAt.AddHours(8).Year)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var yearlyData = new List<object>();
+            for (int y = startLocal.Year; y <= endLocal.Year; y++)
+            {
+                if (ordersByLocalYear.TryGetValue(y, out var group))
+                {
+                    var netRevenue = group.Sum(o => o.TotalAmount);
+                    var grossSales = group.Sum(o => o.VendorOrders.Sum(vo => vo.VendorTotal));
+                    var absorbedDiscount = group.Where(o => o.CustomerId != null).Sum(o => Math.Round(o.VendorOrders.Sum(vo => vo.VendorTotal) * 0.10m, 2));
+                    yearlyData.Add(new
                     {
-                        Year = g.Key.ToString(),
-                        TotalOrders = g.Count(),
+                        Year = y.ToString(),
+                        TotalOrders = group.Count,
                         Revenue = netRevenue,
                         NetRevenue = netRevenue,
                         GrossSales = grossSales,
                         AbsorbedDiscount = absorbedDiscount
-                    };
-                })
-                .ToList();
+                    });
+                }
+                else
+                {
+                    yearlyData.Add(new
+                    {
+                        Year = y.ToString(),
+                        TotalOrders = 0,
+                        Revenue = 0m,
+                        NetRevenue = 0m,
+                        GrossSales = 0m,
+                        AbsorbedDiscount = 0m
+                    });
+                }
+            }
 
             return Ok(yearlyData);
         }
@@ -169,7 +232,7 @@ namespace FoodCourt.WebAPI.Controllers
                 return BadRequest(new { message = "Start date must be earlier than or equal to end date." });
             }
 
-            var (start, end) = ParseDateRange(startDate, endDate, 30);
+            var (startUtc, endUtc, _, _) = ParseDateRange(startDate, endDate, 30);
 
             var activeVendors = await _context.Vendors
                 .Where(v => v.IsActive)
@@ -178,7 +241,7 @@ namespace FoodCourt.WebAPI.Controllers
 
             var vendorOrders = await _context.VendorOrders
                 .Include(vo => vo.Order)
-                .Where(vo => (vo.Order!.PaymentStatus == "Paid" || (vo.Order.PaymentMethod == "cash" && vo.Order.PaymentStatus != "Cancelled")) && vo.Order.CreatedAt >= start && vo.Order.CreatedAt < end)
+                .Where(vo => (vo.Order!.PaymentStatus == "Paid" || (vo.Order.PaymentMethod == "cash" && vo.Order.PaymentStatus != "Cancelled")) && vo.Order.CreatedAt >= startUtc && vo.Order.CreatedAt < endUtc)
                 .ToListAsync();
 
             var salesDict = vendorOrders
@@ -230,12 +293,12 @@ namespace FoodCourt.WebAPI.Controllers
                 return BadRequest(new { message = "Start date must be earlier than or equal to end date." });
             }
 
-            var (start, end) = ParseDateRange(startDate, endDate, 30);
+            var (startUtc, endUtc, _, _) = ParseDateRange(startDate, endDate, 30);
 
             var topItems = await _context.OrderItems
                 .Include(oi => oi.VendorOrder).ThenInclude(vo => vo!.Order)
                 .Include(oi => oi.MenuItem).ThenInclude(m => m!.Vendor)
-                .Where(oi => (oi.VendorOrder!.Order!.PaymentStatus == "Paid" || (oi.VendorOrder.Order.PaymentMethod == "cash" && oi.VendorOrder.Order.PaymentStatus != "Cancelled")) && oi.VendorOrder.Order.CreatedAt >= start && oi.VendorOrder.Order.CreatedAt < end)
+                .Where(oi => (oi.VendorOrder!.Order!.PaymentStatus == "Paid" || (oi.VendorOrder.Order.PaymentMethod == "cash" && oi.VendorOrder.Order.PaymentStatus != "Cancelled")) && oi.VendorOrder.Order.CreatedAt >= startUtc && oi.VendorOrder.Order.CreatedAt < endUtc)
                 .GroupBy(oi => new { oi.MenuItemId, oi.MenuItem!.Name, VendorName = oi.MenuItem.Vendor != null ? oi.MenuItem.Vendor.VendorName : "Unknown Vendor" })
                 .Select(g => new
                 {
