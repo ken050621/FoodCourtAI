@@ -297,46 +297,9 @@ namespace FoodCourt.WebAPI.Controllers
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
-            // Auto-create demo vendor if it doesn't exist (for prototype testing)
-            if (request.Username == "vendor" && request.Password == "demo")
+            if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
             {
-                var demoUser = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username == "vendor");
-                if (demoUser == null)
-                {
-                    demoUser = new SystemUser { Username = "vendor", PasswordHash = BCrypt.Net.BCrypt.HashPassword("demo"), Role = "Vendor" };
-                    _context.SystemUsers.Add(demoUser);
-                    await _context.SaveChangesAsync();
-                    
-                    var demoVendor = new Vendor { UserId = demoUser.UserId, VendorName = "Pak Ali Nasi Lemak" };
-                    _context.Vendors.Add(demoVendor);
-                    await _context.SaveChangesAsync();
-                    
-                    var menuItems = new List<MenuItem>
-                    {
-                        new MenuItem { VendorId = demoVendor.VendorId, Name = "Nasi Lemak Ayam Berempah", Description = "Fragrant coconut rice with spiced fried chicken.", Price = 12.00m, StockQuantity = 50, ImageUrl = "https://images.unsplash.com/photo-1626804475297-41609ea004eb?w=300&q=80" },
-                        new MenuItem { VendorId = demoVendor.VendorId, Name = "Nasi Lemak Biasa", Description = "Standard nasi lemak with egg and sambal.", Price = 5.00m, StockQuantity = 100, ImageUrl = "https://images.unsplash.com/photo-1598514982205-f36b96d1e8d4?w=300&q=80" },
-                        new MenuItem { VendorId = demoVendor.VendorId, Name = "Teh Tarik", Description = "Pulled milk tea.", Price = 2.50m, StockQuantity = 999, ImageUrl = "https://images.unsplash.com/photo-1576088210137-b6f4e15ac88a?w=300&q=80" }
-                    };
-                    _context.MenuItems.AddRange(menuItems);
-                    await _context.SaveChangesAsync();
-                }
-            }
-            
-            // Auto-create or reset demo admin (for prototype testing)
-            if (request.Username == "admin" && request.Password == "demo")
-            {
-                var demoAdmin = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username == "admin");
-                if (demoAdmin == null)
-                {
-                    demoAdmin = new SystemUser { Username = "admin", PasswordHash = BCrypt.Net.BCrypt.HashPassword("demo"), Role = "Admin", CreatedAt = DateTime.UtcNow };
-                    _context.SystemUsers.Add(demoAdmin);
-                    await _context.SaveChangesAsync();
-                }
-                else if (!BCrypt.Net.BCrypt.Verify("demo", demoAdmin.PasswordHash))
-                {
-                    demoAdmin.PasswordHash = BCrypt.Net.BCrypt.HashPassword("demo");
-                    await _context.SaveChangesAsync();
-                }
+                return Unauthorized(new { message = "Invalid username or password" });
             }
 
             var user = await _context.SystemUsers.FirstOrDefaultAsync(u => u.Username == request.Username);

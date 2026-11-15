@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -24,10 +26,70 @@ namespace FoodCourt.WebAPI.Controllers
             _configuration = configuration;
         }
 
+        private byte[] GetTrackingKey()
+        {
+            var secretHex = _configuration["OrderSecurity:TrackingSecret"];
+            if (string.IsNullOrWhiteSpace(secretHex))
+            {
+                throw new InvalidOperationException("OrderSecurity:TrackingSecret is not configured. A 64-hex-character secret key is required.");
+            }
+
+            var trimmed = secretHex.Trim();
+            if (trimmed.Length != 64)
+            {
+                throw new InvalidOperationException("OrderSecurity:TrackingSecret must be exactly 64 hexadecimal characters (32 bytes).");
+            }
+
+            try
+            {
+                return Convert.FromHexString(trimmed);
+            }
+            catch (FormatException)
+            {
+                throw new InvalidOperationException("OrderSecurity:TrackingSecret is not a valid hexadecimal string.");
+            }
+        }
+
+        private string ComputeOrderTrackingToken(int orderId)
+        {
+            var keyBytes = GetTrackingKey();
+            var message = $"FoodCourtAI:OrderTracking:v1:{orderId}";
+            var messageBytes = Encoding.UTF8.GetBytes(message);
+
+            var hash = HMACSHA256.HashData(keyBytes, messageBytes);
+            return Convert.ToHexString(hash).ToLowerInvariant();
+        }
+
+        private bool VerifyTrackingToken(string? providedToken, string expectedToken)
+        {
+            if (string.IsNullOrWhiteSpace(providedToken) || string.IsNullOrWhiteSpace(expectedToken))
+                return false;
+
+            var trimmedProvided = providedToken.Trim().ToLowerInvariant();
+            var trimmedExpected = expectedToken.Trim().ToLowerInvariant();
+
+            if (trimmedProvided.Length != 64 || trimmedExpected.Length != 64)
+                return false;
+
+            for (int i = 0; i < 64; i++)
+            {
+                char c = trimmedProvided[i];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+                    return false;
+            }
+
+            var providedBytes = Encoding.UTF8.GetBytes(trimmedProvided);
+            var expectedBytes = Encoding.UTF8.GetBytes(trimmedExpected);
+
+            return CryptographicOperations.FixedTimeEquals(providedBytes, expectedBytes);
+        }
+
         // POST: api/order
         [HttpPost]
         public async Task<IActionResult> CreateOrder([FromBody] CreateOrderRequest request)
         {
+            // Validate tracking security secret configuration before processing order
+            GetTrackingKey();
             if (request.Items == null || !request.Items.Any())
                 return BadRequest("Order must contain items");
 
@@ -210,7 +272,7 @@ namespace FoodCourt.WebAPI.Controllers
                 if (paymentMethod == "fpx")
                 {
                     string baseUrl = !string.IsNullOrWhiteSpace(_configuration["PublicBaseUrl"])
-                        ? _configuration["PublicBaseUrl"].TrimEnd('/')
+                        ? _configuration["PublicBaseUrl"]!.TrimEnd('/')
                         : (Request.Headers.TryGetValue("X-Forwarded-Host", out var fHost) && !string.IsNullOrWhiteSpace(fHost)
                             ? $"{(Request.Headers.TryGetValue("X-Forwarded-Proto", out var fProto) && !string.IsNullOrWhiteSpace(fProto) ? fProto.ToString() : Request.Scheme)}://{fHost}".TrimEnd('/')
                             : $"{Request.Scheme}://{Request.Host}".TrimEnd('/'));
@@ -238,7 +300,16 @@ namespace FoodCourt.WebAPI.Controllers
                 // Commit transaction for cash or successful FPX
                 await dbTransaction.CommitAsync();
 
-                return Ok(new { orderId = order.OrderId, total = grandTotal, status = order.PaymentStatus, paymentUrl = paymentUrl });
+                var trackingToken = ComputeOrderTrackingToken(order.OrderId);
+
+                return Ok(new
+                {
+                    orderId = order.OrderId,
+                    total = grandTotal,
+                    status = order.PaymentStatus,
+                    paymentUrl = paymentUrl,
+                    trackingToken = trackingToken
+                });
             }
             catch (Exception ex)
             {
@@ -285,8 +356,10 @@ namespace FoodCourt.WebAPI.Controllers
         }
 
         [HttpGet("{orderId}")]
-        public async Task<IActionResult> GetOrder(int orderId)
+        public async Task<IActionResult> GetOrder(int orderId, [FromQuery] string? token)
         {
+            if (orderId <= 0) return NotFound();
+
             var order = await _context.Orders
                 .Include(o => o.Table)
                 .Include(o => o.VendorOrders)
@@ -297,6 +370,39 @@ namespace FoodCourt.WebAPI.Controllers
                 .FirstOrDefaultAsync(o => o.OrderId == orderId);
 
             if (order == null) return NotFound();
+
+            // Authorization & IDOR Protection:
+            // 1. Admin Override (Admins can inspect any order)
+            if (User.Identity?.IsAuthenticated == true && User.IsInRole("Admin"))
+            {
+                // Authorized
+            }
+            // 2. Authenticated Customer Ownership Check
+            else if (User.Identity?.IsAuthenticated == true && User.IsInRole("Customer"))
+            {
+                var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                bool isOwner = int.TryParse(userIdClaim, out int currentUserId) &&
+                               order.CustomerId.HasValue &&
+                               order.CustomerId.Value == currentUserId;
+
+                if (!isOwner)
+                {
+                    var expectedToken = ComputeOrderTrackingToken(order.OrderId);
+                    if (!VerifyTrackingToken(token, expectedToken))
+                    {
+                        return NotFound();
+                    }
+                }
+            }
+            // 3. Anonymous Guest / Unauthenticated
+            else
+            {
+                var expectedToken = ComputeOrderTrackingToken(order.OrderId);
+                if (!VerifyTrackingToken(token, expectedToken))
+                {
+                    return NotFound();
+                }
+            }
 
             // Determine overall status for UI (worst case logic)
             var allStatuses = order.VendorOrders.Select(vo => vo.Status).ToList();

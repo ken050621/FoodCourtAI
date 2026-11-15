@@ -215,12 +215,21 @@ const CustomerApi = {
         }
         const orderData = await res.json();
         
-        // Track multiple orders
+        // Track multiple orders & HMAC tracking tokens
         let existingOrders = JSON.parse(localStorage.getItem("mock_customer_order_ids") || "[]");
+        let existingTokens = JSON.parse(localStorage.getItem("mock_customer_order_tokens") || "{}");
+
         existingOrders.push(orderData.orderId);
+        if (orderData.trackingToken) {
+            existingTokens[orderData.orderId] = orderData.trackingToken;
+        }
         localStorage.setItem("mock_customer_order_ids", JSON.stringify(existingOrders));
+        localStorage.setItem("mock_customer_order_tokens", JSON.stringify(existingTokens));
         
         localStorage.setItem("mock_active_order_id", orderData.orderId);
+        if (orderData.trackingToken) {
+            localStorage.setItem("mock_active_order_token", orderData.trackingToken);
+        }
         localStorage.removeItem("scanned_table");
         this.saveCart([]); // Clear cart
         return orderData;
@@ -228,6 +237,17 @@ const CustomerApi = {
 
     getActiveOrder: function() {
         return localStorage.getItem("mock_active_order_id");
+    },
+
+    getOrderToken: function(orderId) {
+        if (!orderId) return null;
+        const tokens = JSON.parse(localStorage.getItem("mock_customer_order_tokens") || "{}");
+        if (tokens[orderId]) return tokens[orderId];
+        const activeId = localStorage.getItem("mock_active_order_id");
+        if (activeId && String(activeId) === String(orderId)) {
+            return localStorage.getItem("mock_active_order_token");
+        }
+        return null;
     },
     
     getActiveOrders: function() {
@@ -238,7 +258,9 @@ const CustomerApi = {
         const orderId = this.getActiveOrder();
         if (!orderId) return null;
 
-        const res = await fetch(`/api/order/${orderId}`);
+        const token = this.getOrderToken(orderId);
+        const url = token ? `/api/order/${orderId}?token=${encodeURIComponent(token)}` : `/api/order/${orderId}`;
+        const res = await fetch(url);
         if (res.ok) return await res.json();
         return null;
     },
@@ -254,7 +276,9 @@ const CustomerApi = {
         
         const orders = [];
         for (const oid of orderIds) {
-            const res = await fetch(`/api/order/${oid}`);
+            const token = this.getOrderToken(oid);
+            const url = token ? `/api/order/${oid}?token=${encodeURIComponent(token)}` : `/api/order/${oid}`;
+            const res = await fetch(url);
             if (res.ok) orders.push(await res.json());
         }
         return orders;

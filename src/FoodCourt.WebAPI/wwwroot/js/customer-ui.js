@@ -1408,7 +1408,9 @@ document.addEventListener("DOMContentLoaded", async function() {
             const orders = [];
             for (let id of activeOrderIds) {
                 try {
-                    const res = await fetch(`/api/order/${id}`);
+                    const token = CustomerApi.getOrderToken ? CustomerApi.getOrderToken(id) : null;
+                    const url = token ? `/api/order/${id}?token=${encodeURIComponent(token)}` : `/api/order/${id}`;
+                    const res = await fetch(url);
                     if (res.ok) {
                         orders.push(await res.json());
                     }
