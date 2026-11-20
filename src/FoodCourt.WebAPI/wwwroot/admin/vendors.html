@@ -309,7 +309,7 @@
             document.querySelectorAll('#vendorModal .btnTogglePassword i').forEach(icon => {
                 icon.className = 'bi bi-eye';
             });
-            document.getElementById("passwordHelp").textContent = "Minimum 6 characters. Must contain letters and numbers.";
+            document.getElementById("passwordHelp").textContent = "Minimum 6 characters.";
             
             document.getElementById("vendorIsActive").checked = true;
         }
@@ -382,8 +382,8 @@
                     alertBox.classList.remove("d-none");
                     return;
                 }
-                if (pwd.length < 6 || !/[a-zA-Z]/.test(pwd) || !/[0-9]/.test(pwd)) {
-                    alertBox.textContent = "Password must be at least 6 characters and contain letters and numbers.";
+                if (pwd.length < 6) {
+                    alertBox.textContent = "Password must be at least 6 characters.";
                     alertBox.classList.remove("d-none");
                     return;
                 }

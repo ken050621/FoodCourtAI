@@ -220,3 +220,16 @@ body {
     .main-content { margin-left: 0; }
     .sidebar.show { transform: translateX(0); }
 }
+
+/* Suppress default browser password reveal and clear buttons (Microsoft Edge / IE) */
+input::-ms-reveal,
+input::-ms-clear {
+    display: none;
+}
+
+.btnTogglePassword {
+    cursor: pointer;
+}
+.btnTogglePassword:focus {
+    box-shadow: none;
+}

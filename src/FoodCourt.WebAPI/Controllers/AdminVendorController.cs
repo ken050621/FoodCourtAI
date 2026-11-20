@@ -45,6 +45,8 @@ namespace FoodCourt.WebAPI.Controllers
                 return BadRequest(new { message = "Username is required." });
             if (string.IsNullOrWhiteSpace(request.Password))
                 return BadRequest(new { message = "Password is required." });
+            if (request.Password.Length < 6 || request.Password.Length > 100)
+                return BadRequest(new { message = "Password must be between 6 and 100 characters." });
             if (string.IsNullOrWhiteSpace(request.Name))
                 return BadRequest(new { message = "Stall name is required." });
 
@@ -109,6 +111,8 @@ namespace FoodCourt.WebAPI.Controllers
             // Optional password update
             if (!string.IsNullOrWhiteSpace(request.Password) && vendor.SystemUser != null)
             {
+                if (request.Password.Length < 6 || request.Password.Length > 100)
+                    return BadRequest(new { message = "Password must be between 6 and 100 characters." });
                 vendor.SystemUser.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
             }
 
