@@ -100,33 +100,13 @@ namespace FoodCourt.WebAPI.Controllers
                 .ThenBy(ar => ar.RuleId)
                 .ToListAsync();
 
-            if (!candidateRules.Any())
-            {
-                return Ok(new List<object>());
-            }
-
             var selectedRecommendations = new List<object>();
             var seenConsequentIds = new HashSet<int>(cleanCartIds);
             var seenPairs = new HashSet<(int, int)>();
 
-            void TryAddRule(AssociationRule r, string type)
+            object CreateRecommendationDto(MenuItem con, MenuItem? ant, string type, decimal? lift)
             {
-                if (selectedRecommendations.Count >= 3) return;
-                if (r.AntecedentItem == null || r.ConsequentItem == null) return;
-
-                int antId = r.AntecedentItemId;
-                int conId = r.ConsequentItemId;
-
-                var pairKey = (Math.Min(antId, conId), Math.Max(antId, conId));
-                if (seenConsequentIds.Contains(conId) || seenPairs.Contains(pairKey)) return;
-
-                seenConsequentIds.Add(conId);
-                seenPairs.Add(pairKey);
-
-                var con = r.ConsequentItem;
-                var ant = r.AntecedentItem;
-
-                selectedRecommendations.Add(new {
+                return new {
                     id = con.MenuItemId,
                     name = con.Name,
                     description = con.Description,
@@ -143,7 +123,7 @@ namespace FoodCourt.WebAPI.Controllers
                             name = o.Name
                         })
                     }),
-                    pairedItem = new {
+                    pairedItem = ant == null ? null : new {
                         id = ant.MenuItemId,
                         name = ant.Name,
                         description = ant.Description,
@@ -161,10 +141,27 @@ namespace FoodCourt.WebAPI.Controllers
                             })
                         })
                     },
-                    comboPrice = con.Price + ant.Price,
+                    comboPrice = ant == null ? con.Price : (con.Price + ant.Price),
                     recommendationType = type,
-                    lift = r.Lift
-                });
+                    lift = lift
+                };
+            }
+
+            void TryAddRule(AssociationRule r, string type)
+            {
+                if (selectedRecommendations.Count >= 3) return;
+                if (r.AntecedentItem == null || r.ConsequentItem == null) return;
+
+                int antId = r.AntecedentItemId;
+                int conId = r.ConsequentItemId;
+
+                var pairKey = (Math.Min(antId, conId), Math.Max(antId, conId));
+                if (seenConsequentIds.Contains(conId) || seenPairs.Contains(pairKey)) return;
+
+                seenConsequentIds.Add(conId);
+                seenPairs.Add(pairKey);
+
+                selectedRecommendations.Add(CreateRecommendationDto(r.ConsequentItem, r.AntecedentItem, type, r.Lift));
             }
 
             // Priority 1: Cart-driven pairing (rules matching current items in cart)
@@ -194,6 +191,186 @@ namespace FoodCourt.WebAPI.Controllers
                 {
                     TryAddRule(r, "popular_combo");
                     if (selectedRecommendations.Count >= 3) break;
+                }
+            }
+
+            // Priority 4: Dynamic Fallback - fill remaining slots up to 3 using real menu items/orders
+            if (selectedRecommendations.Count < 3 && cleanCartIds.Any())
+            {
+                // 4A: Items frequently co-ordered with the cart items in actual transactions
+                var matchingOrderIds = await _context.OrderItems
+                    .Where(oi => cleanCartIds.Contains(oi.MenuItemId) && oi.VendorOrder != null)
+                    .Select(oi => oi.VendorOrder!.OrderId)
+                    .Distinct()
+                    .ToListAsync();
+
+                if (matchingOrderIds.Any())
+                {
+                    var coItemIds = await _context.OrderItems
+                        .Where(oi => oi.VendorOrder != null
+                            && matchingOrderIds.Contains(oi.VendorOrder.OrderId)
+                            && !cleanCartIds.Contains(oi.MenuItemId)
+                            && !seenConsequentIds.Contains(oi.MenuItemId))
+                        .GroupBy(oi => oi.MenuItemId)
+                        .OrderByDescending(g => g.Count())
+                        .Select(g => g.Key)
+                        .Take(10)
+                        .ToListAsync();
+
+                    if (coItemIds.Any())
+                    {
+                        var coMenuItems = await _context.MenuItems
+                            .Include(m => m.ModifierSections).ThenInclude(s => s.Options)
+                            .Where(m => coItemIds.Contains(m.MenuItemId) && m.IsAvailable && m.StockQuantity > 0)
+                            .ToDictionaryAsync(m => m.MenuItemId);
+
+                        var firstCartId = cleanCartIds.First();
+                        var primaryCartItem = await _context.MenuItems
+                            .Include(m => m.ModifierSections).ThenInclude(s => s.Options)
+                            .FirstOrDefaultAsync(m => m.MenuItemId == firstCartId);
+
+                        foreach (var itemId in coItemIds)
+                        {
+                            if (selectedRecommendations.Count >= 3) break;
+                            if (coMenuItems.TryGetValue(itemId, out var conItem))
+                            {
+                                var antItem = primaryCartItem;
+                                var pairKey = antItem != null
+                                    ? (Math.Min(conItem.MenuItemId, antItem.MenuItemId), Math.Max(conItem.MenuItemId, antItem.MenuItemId))
+                                    : (conItem.MenuItemId, conItem.MenuItemId);
+
+                                if (!seenConsequentIds.Contains(conItem.MenuItemId) && !seenPairs.Contains(pairKey))
+                                {
+                                    seenConsequentIds.Add(conItem.MenuItemId);
+                                    seenPairs.Add(pairKey);
+                                    selectedRecommendations.Add(CreateRecommendationDto(conItem, antItem, "cart_pairing", null));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4B: Top historical co-occurring pairs from actual customer orders across all vendors
+            if (selectedRecommendations.Count < 3)
+            {
+                var topPairs = await (
+                    from o in _context.Orders
+                    where o.PaymentStatus == "Paid" || (o.PaymentMethod == "cash" && o.PaymentStatus != "Cancelled")
+                    from vo1 in o.VendorOrders
+                    from oi1 in vo1.OrderItems
+                    from vo2 in o.VendorOrders
+                    from oi2 in vo2.OrderItems
+                    where oi1.MenuItemId < oi2.MenuItemId
+                          && !cleanCartIds.Contains(oi1.MenuItemId)
+                          && !cleanCartIds.Contains(oi2.MenuItemId)
+                    group o by new { Id1 = oi1.MenuItemId, Id2 = oi2.MenuItemId } into g
+                    orderby g.Count() descending
+                    select new { g.Key.Id1, g.Key.Id2, Count = g.Count() }
+                ).Take(25).ToListAsync();
+
+                if (topPairs.Any())
+                {
+                    var neededIds = topPairs.SelectMany(p => new[] { p.Id1, p.Id2 }).Distinct().ToList();
+                    var pairMenuItems = await _context.MenuItems
+                        .Include(m => m.ModifierSections).ThenInclude(s => s.Options)
+                        .Where(m => neededIds.Contains(m.MenuItemId) && m.IsAvailable && m.StockQuantity > 0)
+                        .ToDictionaryAsync(m => m.MenuItemId);
+
+                    foreach (var p in topPairs)
+                    {
+                        if (selectedRecommendations.Count >= 3) break;
+                        if (pairMenuItems.TryGetValue(p.Id1, out var item1) && pairMenuItems.TryGetValue(p.Id2, out var item2))
+                        {
+                            var pairKey = (Math.Min(item1.MenuItemId, item2.MenuItemId), Math.Max(item1.MenuItemId, item2.MenuItemId));
+                            if (seenPairs.Contains(pairKey)) continue;
+
+                            var item1IsDrink = item1.Category == "Beverage" || item1.Category == "Drink" || item1.Category == "Dessert";
+                            var item2IsDrink = item2.Category == "Beverage" || item2.Category == "Drink" || item2.Category == "Dessert";
+
+                            MenuItem ant = item1;
+                            MenuItem con = item2;
+                            if (item1IsDrink && !item2IsDrink)
+                            {
+                                ant = item2;
+                                con = item1;
+                            }
+
+                            if (!seenConsequentIds.Contains(con.MenuItemId) && !seenConsequentIds.Contains(ant.MenuItemId))
+                            {
+                                seenConsequentIds.Add(con.MenuItemId);
+                                seenPairs.Add(pairKey);
+                                selectedRecommendations.Add(CreateRecommendationDto(con, ant, "popular_combo", null));
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4C: Top-selling available food paired with top-selling beverages/sides from other stalls
+            if (selectedRecommendations.Count < 3)
+            {
+                var topDishes = await _context.MenuItems
+                    .Include(m => m.ModifierSections).ThenInclude(s => s.Options)
+                    .Where(m => m.IsAvailable && m.StockQuantity > 0
+                        && !cleanCartIds.Contains(m.MenuItemId)
+                        && !seenConsequentIds.Contains(m.MenuItemId)
+                        && m.Category != "Beverage" && m.Category != "Drink")
+                    .OrderByDescending(m => m.OrderItems.Count)
+                    .Take(10)
+                    .ToListAsync();
+
+                var topDrinks = await _context.MenuItems
+                    .Include(m => m.ModifierSections).ThenInclude(s => s.Options)
+                    .Where(m => m.IsAvailable && m.StockQuantity > 0
+                        && (m.Category == "Beverage" || m.Category == "Drink"))
+                    .OrderByDescending(m => m.OrderItems.Count)
+                    .Take(5)
+                    .ToListAsync();
+
+                foreach (var dish in topDishes)
+                {
+                    if (selectedRecommendations.Count >= 3) break;
+                    if (seenConsequentIds.Contains(dish.MenuItemId)) continue;
+
+                    var drink = topDrinks.FirstOrDefault(d =>
+                        d.MenuItemId != dish.MenuItemId
+                        && d.VendorId != dish.VendorId
+                        && !seenConsequentIds.Contains(d.MenuItemId));
+
+                    if (drink != null)
+                    {
+                        var pairKey = (Math.Min(dish.MenuItemId, drink.MenuItemId), Math.Max(dish.MenuItemId, drink.MenuItemId));
+                        if (!seenPairs.Contains(pairKey))
+                        {
+                            seenConsequentIds.Add(drink.MenuItemId);
+                            seenPairs.Add(pairKey);
+                            selectedRecommendations.Add(CreateRecommendationDto(drink, dish, "popular_combo", null));
+                            continue;
+                        }
+                    }
+
+                    seenConsequentIds.Add(dish.MenuItemId);
+                    selectedRecommendations.Add(CreateRecommendationDto(dish, null, "popular_combo", null));
+                }
+            }
+
+            // 4D: Ultimate safety fallback - any remaining eligible menu items
+            if (selectedRecommendations.Count < 3)
+            {
+                var remainingItems = await _context.MenuItems
+                    .Include(m => m.ModifierSections).ThenInclude(s => s.Options)
+                    .Where(m => m.IsAvailable && m.StockQuantity > 0
+                        && !cleanCartIds.Contains(m.MenuItemId)
+                        && !seenConsequentIds.Contains(m.MenuItemId))
+                    .OrderBy(m => m.MenuItemId)
+                    .Take(3 - selectedRecommendations.Count)
+                    .ToListAsync();
+
+                foreach (var item in remainingItems)
+                {
+                    seenConsequentIds.Add(item.MenuItemId);
+                    selectedRecommendations.Add(CreateRecommendationDto(item, null, "popular_combo", null));
                 }
             }
 

@@ -107,8 +107,11 @@
                 <div class="col-md-8">
                     <div class="card shadow-sm border-0">
                         <div class="card-body d-flex flex-column">
-                            <h6 class="fw-bold mb-3">Report Output</h6>
-                            <div id="chartContainer" class="mb-4 d-none" style="height: 250px;">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold m-0">Report Output</h6>
+                                <span class="badge bg-light text-dark border fw-normal" id="reportPeriodSummary"></span>
+                            </div>
+                            <div id="chartContainer" class="mb-4 d-none" style="height: 300px;">
                                 <canvas id="revenueChart"></canvas>
                             </div>
                             <div class="flex-grow-1 overflow-auto pos-table-wrapper" style="max-height: 400px;">
@@ -118,6 +121,8 @@
                                     </thead>
                                     <tbody id="reportTbody">
                                     </tbody>
+                                    <tfoot id="reportTfoot" class="table-light fw-bold">
+                                    </tfoot>
                                 </table>
                             </div>
                         </div>
@@ -323,15 +328,19 @@
             const errBox = document.getElementById("reportError");
             const type = document.getElementById("reportType").value;
             const chartContainer = document.getElementById("chartContainer");
+            const summaryBadge = document.getElementById("reportPeriodSummary");
             
             btn.disabled = true;
             btn.textContent = "Loading...";
             errBox.classList.add("d-none");
             chartContainer.classList.add("d-none");
+            if (summaryBadge) summaryBadge.textContent = '';
             
             const tbody = document.getElementById("reportTbody");
             const thead = document.getElementById("reportThead");
+            const tfoot = document.getElementById("reportTfoot");
             tbody.innerHTML = '';
+            if (tfoot) tfoot.innerHTML = '';
             
             try {
                 // Refresh top revenue counter
@@ -343,110 +352,267 @@
                 
                 let labels = [];
                 let chartData = [];
-                let chartDatasetLabel = 'Revenue (RM)';
+                let fullDates = [];
+                let orderCounts = [];
+                let chartTitle = 'Revenue Performance';
+                let xAxisTitle = 'Period';
+                let yAxisTitle = 'Net Revenue (RM)';
+                let chartDatasetLabel = 'Net Revenue (RM)';
                 
+                let sumOrders = 0;
+                let sumGross = 0;
+                let sumDiscount = 0;
+                let sumNet = 0;
+                let sumQty = 0;
+
                 if (type === 'daily') {
                     data = await AdminApi.getDailyReport(sd, ed);
+                    chartTitle = 'Daily Net Revenue Trend';
+                    xAxisTitle = 'Date';
+                    yAxisTitle = 'Net Revenue (RM)';
+                    chartDatasetLabel = 'Net Revenue (RM)';
                     
-                    thead.innerHTML = `<tr><th>Date</th><th class="text-center">Total Orders</th><th class="text-end">Net Revenue (Customer)</th><th class="text-end text-success">Absorbed Discount (FC)</th><th class="text-end">Gross Sales</th></tr>`;
+                    thead.innerHTML = `<tr><th>Date</th><th class="text-center">Total Orders</th><th class="text-end">Gross Sales</th><th class="text-end text-success">Member Discount</th><th class="text-end">Net Revenue</th></tr>`;
                     if (!data || data.length === 0) {
                         tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
                     } else {
+                        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
                         data.forEach(row => {
                             const parts = row.date.split('-');
-                            const d = new Date(parts[0], parts[1]-1, parts[2]);
-                            const formattedDate = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+                            const mIdx = parseInt(parts[1], 10) - 1;
+                            const dayNum = parseInt(parts[2], 10);
+                            const shortDate = `${parts[2]} ${monthNames[mIdx]}`;
+                            const formattedDate = `${dayNum} ${monthNames[mIdx]} ${parts[0]}`;
                             
-                            labels.push(formattedDate);
-                            chartData.push(Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0));
+                            const orders = Number(row.totalOrders || 0);
+                            const net = Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0);
+                            const gross = Number(row.grossSales !== undefined ? row.grossSales : row.revenue || 0);
+                            const discount = Number(row.absorbedDiscount || 0);
+
+                            sumOrders += orders;
+                            sumNet += net;
+                            sumGross += gross;
+                            sumDiscount += discount;
+
+                            labels.push(shortDate);
+                            chartData.push(net);
+                            fullDates.push(formattedDate);
+                            orderCounts.push(orders);
+
                             tbody.innerHTML += `<tr>
                                 <td>${escapeHtml(formattedDate)}</td>
-                                <td class="text-center">${Number(row.totalOrders || 0)}</td>
-                                <td class="text-end fw-semibold text-accent">RM ${Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0).toFixed(2)}</td>
-                                <td class="text-end text-success">RM ${Number(row.absorbedDiscount || 0).toFixed(2)}</td>
-                                <td class="text-end fw-semibold">RM ${Number(row.grossSales !== undefined ? row.grossSales : row.revenue || 0).toFixed(2)}</td>
+                                <td class="text-center">${orders}</td>
+                                <td class="text-end fw-semibold">RM ${gross.toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${discount.toFixed(2)}</td>
+                                <td class="text-end fw-semibold text-accent">RM ${net.toFixed(2)}</td>
                             </tr>`;
                         });
+
+                        if (tfoot) {
+                            tfoot.innerHTML = `<tr>
+                                <td>Total (${data.length} ${data.length === 1 ? 'day' : 'days'})</td>
+                                <td class="text-center">${sumOrders}</td>
+                                <td class="text-end">RM ${sumGross.toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${sumDiscount.toFixed(2)}</td>
+                                <td class="text-end text-accent">RM ${sumNet.toFixed(2)}</td>
+                            </tr>`;
+                        }
+                        if (summaryBadge) {
+                            summaryBadge.textContent = `Period Net Revenue: RM ${sumNet.toFixed(2)} (${sumOrders} orders)`;
+                        }
                     }
                 } else if (type === 'monthly') {
                     data = await AdminApi.getMonthlyReport(sd, ed);
+                    chartTitle = 'Monthly Net Revenue Trend';
+                    xAxisTitle = 'Month';
+                    yAxisTitle = 'Net Revenue (RM)';
+                    chartDatasetLabel = 'Net Revenue (RM)';
                     
-                    thead.innerHTML = `<tr><th>Month</th><th class="text-center">Total Orders</th><th class="text-end">Net Revenue (Customer)</th><th class="text-end text-success">Absorbed Discount (FC)</th><th class="text-end">Gross Sales</th></tr>`;
+                    thead.innerHTML = `<tr><th>Month</th><th class="text-center">Total Orders</th><th class="text-end">Gross Sales</th><th class="text-end text-success">Member Discount</th><th class="text-end">Net Revenue</th></tr>`;
                     if (!data || data.length === 0) {
                         tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
                     } else {
                         data.forEach(row => {
                             const parts = row.month.split('-');
                             const formattedMonth = `${parts[1]} ${parts[0]}`;
+
+                            const orders = Number(row.totalOrders || 0);
+                            const net = Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0);
+                            const gross = Number(row.grossSales !== undefined ? row.grossSales : row.revenue || 0);
+                            const discount = Number(row.absorbedDiscount || 0);
+
+                            sumOrders += orders;
+                            sumNet += net;
+                            sumGross += gross;
+                            sumDiscount += discount;
                             
                             labels.push(formattedMonth);
-                            chartData.push(Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0));
+                            chartData.push(net);
+                            fullDates.push(formattedMonth);
+                            orderCounts.push(orders);
+
                             tbody.innerHTML += `<tr>
                                 <td>${escapeHtml(formattedMonth)}</td>
-                                <td class="text-center">${Number(row.totalOrders || 0)}</td>
-                                <td class="text-end fw-semibold text-accent">RM ${Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0).toFixed(2)}</td>
-                                <td class="text-end text-success">RM ${Number(row.absorbedDiscount || 0).toFixed(2)}</td>
-                                <td class="text-end fw-semibold">RM ${Number(row.grossSales !== undefined ? row.grossSales : row.revenue || 0).toFixed(2)}</td>
+                                <td class="text-center">${orders}</td>
+                                <td class="text-end fw-semibold">RM ${gross.toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${discount.toFixed(2)}</td>
+                                <td class="text-end fw-semibold text-accent">RM ${net.toFixed(2)}</td>
                             </tr>`;
                         });
+
+                        if (tfoot) {
+                            tfoot.innerHTML = `<tr>
+                                <td>Total (${data.length} ${data.length === 1 ? 'month' : 'months'})</td>
+                                <td class="text-center">${sumOrders}</td>
+                                <td class="text-end">RM ${sumGross.toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${sumDiscount.toFixed(2)}</td>
+                                <td class="text-end text-accent">RM ${sumNet.toFixed(2)}</td>
+                            </tr>`;
+                        }
+                        if (summaryBadge) {
+                            summaryBadge.textContent = `Period Net Revenue: RM ${sumNet.toFixed(2)} (${sumOrders} orders)`;
+                        }
                     }
                 } else if (type === 'yearly') {
                     data = await AdminApi.getYearlyReport(sd, ed);
+                    chartTitle = 'Yearly Net Revenue Summary';
+                    xAxisTitle = 'Year';
+                    yAxisTitle = 'Net Revenue (RM)';
+                    chartDatasetLabel = 'Net Revenue (RM)';
                     
-                    thead.innerHTML = `<tr><th>Year</th><th class="text-center">Total Orders</th><th class="text-end">Net Revenue (Customer)</th><th class="text-end text-success">Absorbed Discount (FC)</th><th class="text-end">Gross Sales</th></tr>`;
+                    thead.innerHTML = `<tr><th>Year</th><th class="text-center">Total Orders</th><th class="text-end">Gross Sales</th><th class="text-end text-success">Member Discount</th><th class="text-end">Net Revenue</th></tr>`;
                     if (!data || data.length === 0) {
                         tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
                     } else {
                         data.forEach(row => {
+                            const orders = Number(row.totalOrders || 0);
+                            const net = Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0);
+                            const gross = Number(row.grossSales !== undefined ? row.grossSales : row.revenue || 0);
+                            const discount = Number(row.absorbedDiscount || 0);
+
+                            sumOrders += orders;
+                            sumNet += net;
+                            sumGross += gross;
+                            sumDiscount += discount;
+
                             labels.push(row.year);
-                            chartData.push(Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0));
+                            chartData.push(net);
+                            fullDates.push(row.year);
+                            orderCounts.push(orders);
+
                             tbody.innerHTML += `<tr>
                                 <td>${escapeHtml(row.year)}</td>
-                                <td class="text-center">${Number(row.totalOrders || 0)}</td>
-                                <td class="text-end fw-semibold text-accent">RM ${Number(row.netRevenue !== undefined ? row.netRevenue : row.revenue || 0).toFixed(2)}</td>
-                                <td class="text-end text-success">RM ${Number(row.absorbedDiscount || 0).toFixed(2)}</td>
-                                <td class="text-end fw-semibold">RM ${Number(row.grossSales !== undefined ? row.grossSales : row.revenue || 0).toFixed(2)}</td>
+                                <td class="text-center">${orders}</td>
+                                <td class="text-end fw-semibold">RM ${gross.toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${discount.toFixed(2)}</td>
+                                <td class="text-end fw-semibold text-accent">RM ${net.toFixed(2)}</td>
                             </tr>`;
                         });
+
+                        if (tfoot) {
+                            tfoot.innerHTML = `<tr>
+                                <td>Total (${data.length} ${data.length === 1 ? 'year' : 'years'})</td>
+                                <td class="text-center">${sumOrders}</td>
+                                <td class="text-end">RM ${sumGross.toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${sumDiscount.toFixed(2)}</td>
+                                <td class="text-end text-accent">RM ${sumNet.toFixed(2)}</td>
+                            </tr>`;
+                        }
+                        if (summaryBadge) {
+                            summaryBadge.textContent = `Period Net Revenue: RM ${sumNet.toFixed(2)} (${sumOrders} orders)`;
+                        }
                     }
                 } else if (type === 'vendor-performance') {
                     data = await AdminApi.getVendorPerformanceReport(sd, ed);
+                    chartTitle = 'Vendor Gross Sales Performance';
+                    xAxisTitle = 'Vendor';
+                    yAxisTitle = 'Gross Sales (RM)';
+                    chartDatasetLabel = 'Gross Sales (RM)';
                     
-                    thead.innerHTML = `<tr><th>Vendor</th><th class="text-center">Total Orders</th><th class="text-end">Gross Earnings (100% Payout)</th><th class="text-end text-success">FC Absorbed Discount</th><th class="text-end">Customer Paid</th></tr>`;
+                    thead.innerHTML = `<tr><th>Vendor</th><th class="text-center">Total Orders</th><th class="text-end">Gross Sales</th><th class="text-end text-success">Member Discount</th><th class="text-end">Customer Paid</th></tr>`;
                     if (!data || data.length === 0) {
                         tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
                     } else {
                         data.forEach(row => {
+                            const orders = Number(row.totalOrders || 0);
+                            const gross = Number(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue || 0);
+                            const discount = Number(row.absorbedDiscount || 0);
+                            const paid = Number(row.customerPaid !== undefined ? row.customerPaid : row.revenue || 0);
+
+                            sumOrders += orders;
+                            sumGross += gross;
+                            sumDiscount += discount;
+                            sumNet += paid;
+
                             labels.push(row.vendorName);
-                            chartData.push(Number(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue || 0));
+                            chartData.push(gross);
+                            fullDates.push(row.vendorName);
+                            orderCounts.push(orders);
+
                             tbody.innerHTML += `<tr>
                                 <td>${escapeHtml(row.vendorName)}</td>
-                                <td class="text-center">${Number(row.totalOrders || 0)}</td>
-                                <td class="text-end fw-semibold text-success">RM ${Number(row.grossEarnings !== undefined ? row.grossEarnings : row.revenue || 0).toFixed(2)}</td>
-                                <td class="text-end text-success">RM ${Number(row.absorbedDiscount || 0).toFixed(2)}</td>
-                                <td class="text-end text-accent">RM ${Number(row.customerPaid !== undefined ? row.customerPaid : row.revenue || 0).toFixed(2)}</td>
+                                <td class="text-center">${orders}</td>
+                                <td class="text-end fw-semibold text-success">RM ${gross.toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${discount.toFixed(2)}</td>
+                                <td class="text-end text-accent">RM ${paid.toFixed(2)}</td>
                             </tr>`;
                         });
+
+                        if (tfoot) {
+                            tfoot.innerHTML = `<tr>
+                                <td>Total (${data.length} stalls)</td>
+                                <td class="text-center">${sumOrders}</td>
+                                <td class="text-end text-success">RM ${sumGross.toFixed(2)}</td>
+                                <td class="text-end text-success">RM ${sumDiscount.toFixed(2)}</td>
+                                <td class="text-end text-accent">RM ${sumNet.toFixed(2)}</td>
+                            </tr>`;
+                        }
+                        if (summaryBadge) {
+                            summaryBadge.textContent = `Platform Gross Sales: RM ${sumGross.toFixed(2)} (${sumOrders} orders)`;
+                        }
                     }
                 } else if (type === 'top-items') {
                     data = await AdminApi.getTopItemsReport(sd, ed);
+                    chartTitle = 'Top Selling Menu Items';
+                    xAxisTitle = 'Menu Item';
+                    yAxisTitle = 'Quantity Sold (Units)';
                     chartDatasetLabel = 'Quantity Sold';
                     
-                    thead.innerHTML = `<tr><th>Menu Item</th><th>Vendor</th><th class="text-center">Quantity Sold</th><th class="text-end">Revenue</th></tr>`;
+                    thead.innerHTML = `<tr><th>Menu Item</th><th>Vendor</th><th class="text-center">Quantity Sold</th><th class="text-end">Total Revenue</th></tr>`;
                     if (!data || data.length === 0) {
                         tbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted py-4">No data found for the selected dates.</td></tr>`;
                     } else {
                         data.forEach(row => {
                             const itemName = row.itemName || row.name || 'Unknown Item';
+                            const qty = Number(row.quantitySold || 0);
+                            const rev = Number(row.revenue || 0);
+
+                            sumQty += qty;
+                            sumNet += rev;
+
                             labels.push(itemName);
-                            chartData.push(Number(row.quantitySold || 0));
+                            chartData.push(qty);
+                            fullDates.push(`${itemName} (${row.vendorName || '-'})`);
+                            orderCounts.push(qty);
+
                             tbody.innerHTML += `<tr>
                                 <td>${escapeHtml(itemName)}</td>
                                 <td>${escapeHtml(row.vendorName || '-')}</td>
-                                <td class="text-center">${Number(row.quantitySold || 0)}</td>
-                                <td class="text-end fw-semibold">RM ${Number(row.revenue || 0).toFixed(2)}</td>
+                                <td class="text-center">${qty}</td>
+                                <td class="text-end fw-semibold">RM ${rev.toFixed(2)}</td>
                             </tr>`;
                         });
+
+                        if (tfoot) {
+                            tfoot.innerHTML = `<tr>
+                                <td colspan="2">Total Top 10 Items</td>
+                                <td class="text-center">${sumQty}</td>
+                                <td class="text-end">RM ${sumNet.toFixed(2)}</td>
+                            </tr>`;
+                        }
+                        if (summaryBadge) {
+                            summaryBadge.textContent = `Top Items Total: ${sumQty} units (RM ${sumNet.toFixed(2)})`;
+                        }
                     }
                 }
                 
@@ -468,40 +634,88 @@
                             datasets: [{
                                 label: chartDatasetLabel,
                                 data: chartData,
-                                backgroundColor: isTopItems ? 'rgba(46, 204, 113, 0.6)' : 'rgba(52, 152, 219, 0.6)',
-                                borderColor: isTopItems ? 'rgba(39, 174, 96, 1)' : 'rgba(41, 128, 185, 1)',
+                                backgroundColor: isTopItems ? 'rgba(46, 204, 113, 0.65)' : 'rgba(15, 118, 110, 0.65)',
+                                borderColor: isTopItems ? 'rgba(39, 174, 96, 1)' : 'rgba(15, 118, 110, 1)',
                                 borderWidth: 1,
                                 borderRadius: 4,
-                                maxBarThickness: 50
+                                maxBarThickness: 48
                             }]
                         },
                         options: {
                             responsive: true,
                             maintainAspectRatio: false,
-                            scales: {
-                                x: {
-                                    type: 'category',
-                                    ticks: {
-                                        autoSkip: labels.length > 20,
-                                        maxRotation: 45,
-                                        minRotation: labels.length > 5 ? 25 : 0
-                                    },
-                                    grid: {
-                                        display: false
-                                    }
+                            plugins: {
+                                title: {
+                                    display: true,
+                                    text: chartTitle,
+                                    font: { size: 13, weight: 'bold' },
+                                    color: '#1e293b',
+                                    padding: { top: 4, bottom: 10 }
                                 },
-                                y: {
-                                    beginAtZero: true,
-                                    ticks: {
-                                        callback: function(value) {
-                                            return isTopItems ? value : ('RM ' + Number(value).toFixed(2));
+                                legend: {
+                                    display: false
+                                },
+                                tooltip: {
+                                    callbacks: {
+                                        title: function(context) {
+                                            const idx = context[0].dataIndex;
+                                            return fullDates[idx] || context[0].label;
+                                        },
+                                        label: function(context) {
+                                            const val = context.parsed.y;
+                                            const idx = context.dataIndex;
+                                            const orders = orderCounts[idx];
+                                            const lines = [];
+                                            if (isTopItems) {
+                                                lines.push(`Quantity Sold: ${val} units`);
+                                            } else {
+                                                lines.push(`${chartDatasetLabel}: RM ${Number(val).toFixed(2)}`);
+                                                if (orders !== undefined && orders !== null) {
+                                                    lines.push(`Total Orders: ${orders}`);
+                                                }
+                                            }
+                                            return lines;
                                         }
                                     }
                                 }
                             },
-                            plugins: {
-                                legend: {
-                                    display: false
+                            scales: {
+                                x: {
+                                    type: 'category',
+                                    title: {
+                                        display: true,
+                                        text: xAxisTitle,
+                                        font: { size: 11, weight: '600' },
+                                        color: '#64748b'
+                                    },
+                                    ticks: {
+                                        autoSkip: false,
+                                        maxRotation: 60,
+                                        minRotation: (labels.length > 7 ? 45 : 0),
+                                        color: '#64748b',
+                                        font: { size: labels.length > 20 ? 9 : 10 }
+                                    },
+                                    grid: {
+                                        display: true,
+                                        drawOnChartArea: false,
+                                        drawTicks: true
+                                    }
+                                },
+                                y: {
+                                    beginAtZero: true,
+                                    title: {
+                                        display: true,
+                                        text: yAxisTitle,
+                                        font: { size: 11, weight: '600' },
+                                        color: '#64748b'
+                                    },
+                                    ticks: {
+                                        color: '#64748b',
+                                        font: { size: 10 },
+                                        callback: function(value) {
+                                            return isTopItems ? value : ('RM ' + Number(value).toFixed(2));
+                                        }
+                                    }
                                 }
                             }
                         }
